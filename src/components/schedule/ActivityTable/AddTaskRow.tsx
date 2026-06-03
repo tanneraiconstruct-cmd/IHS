@@ -15,7 +15,7 @@ export function AddTaskRow({ wbsNodeId, depth, projectId }: Props) {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [duration, setDuration] = useState("1");
-  const cancelledRef = useRef(false);
+  const skipBlurRef = useRef(false);
   const indentPx = depth * 16;
 
   function reset() {
@@ -41,33 +41,21 @@ export function AddTaskRow({ wbsNodeId, depth, projectId }: Props) {
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Enter") {
-      // keydown fires before blur; mark so onBlur skips, then commit
-      cancelledRef.current = true;
+      e.preventDefault();
+      skipBlurRef.current = true;
       tryCommit();
     }
     if (e.key === "Escape") {
-      // keydown fires before blur; mark so onBlur skips, then cancel
-      cancelledRef.current = true;
+      e.preventDefault();
+      skipBlurRef.current = true;
       reset();
     }
-  }
-
-  function onBlur() {
-    if (cancelledRef.current) {
-      // Already handled by Enter or Escape keydown; skip.
-      cancelledRef.current = false;
-      return;
-    }
-    tryCommit();
   }
 
   if (!adding) {
     return (
       <button
-        onClick={() => {
-          cancelledRef.current = false;
-          setAdding(true);
-        }}
+        onClick={() => setAdding(true)}
         className="flex w-full items-center gap-1 border-b border-slate-100 px-2 py-1.5 text-left text-[11px] text-slate-400 hover:bg-sky-50 hover:text-sky-600"
         style={{ paddingLeft: 8 + indentPx }}
       >
@@ -81,13 +69,21 @@ export function AddTaskRow({ wbsNodeId, depth, projectId }: Props) {
       className="flex w-full items-center gap-1 border-b border-slate-100 px-2 py-1.5 text-xs"
       style={{ paddingLeft: 8 + indentPx }}
       onKeyDown={onKeyDown}
+      onBlur={(e) => {
+        if (skipBlurRef.current) {
+          skipBlurRef.current = false;
+          return;
+        }
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          tryCommit();
+        }
+      }}
     >
       <input
         autoFocus
         placeholder="Task name"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        onBlur={onBlur}
         className="flex-1 rounded border border-sky-300 px-1 text-xs"
       />
       <input

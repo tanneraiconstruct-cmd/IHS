@@ -51,4 +51,19 @@ describe("AddTaskRow", () => {
     expect(mutate).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: /add task/i })).toBeInTheDocument();
   });
+
+  it("commits the task on blur when focus leaves the row", async () => {
+    const user = userEvent.setup();
+    render(<AddTaskRow wbsNodeId="G" depth={1} projectId="p" />);
+    await user.click(screen.getByRole("button", { name: /add task/i }));
+    await user.type(screen.getByPlaceholderText(/task name/i), "Demob");
+
+    // Tab name → duration (focus stays inside the container): must NOT commit yet
+    await user.tab();
+    expect(mutate).not.toHaveBeenCalled();
+
+    // Tab duration → outside row: commits
+    await user.tab();
+    expect(mutate).toHaveBeenCalledWith({ wbsNodeId: "G", name: "Demob", duration: 1 });
+  });
 });
