@@ -286,6 +286,7 @@ export function useSetActivityStartDate(projectId: string) {
       if (!data) throw new Error("No schedule cache");
       const { data: { user } } = await sb.auth.getUser();
       if (!user) throw new Error("No user");
+      const sessionId = useUiStore.getState().editSessionId;
 
       const existing = data.constraints.find((c) => c.activity_id === vars.activityId);
       const constraintId = existing?.id ?? crypto.randomUUID();
@@ -300,7 +301,6 @@ export function useSetActivityStartDate(projectId: string) {
         .from("activity_constraints")
         .upsert(
           {
-            id: constraintId,
             project_id: projectId,
             activity_id: vars.activityId,
             type: "SNET",
@@ -316,7 +316,7 @@ export function useSetActivityStartDate(projectId: string) {
           if (!cur) return cur;
           const constraints = existing
             ? cur.constraints.map((c) => (c.id === existing.id ? existing : c))
-            : cur.constraints.filter((c) => c.id !== constraintId);
+            : cur.constraints.filter((c) => c.activity_id !== vars.activityId);
           return { ...cur, constraints };
         });
         toast.error(`Set start date failed: ${error?.message ?? "unknown"}`);
@@ -336,6 +336,9 @@ export function useSetActivityStartDate(projectId: string) {
 
       const cascadeUpdates: DbActivity[] = [];
       const historyRows: HistoryRowInput[] = [];
+      // Unlike useSaveActivity (which writes the edited activity directly and skips it
+      // here), the constrained activity's own computed dates change from the constraint,
+      // so it is intentionally INCLUDED in this cascade and persisted like any successor.
       for (const a of optimistic.activities) {
         const prev = prevIndexed.byActivity.get(a.id);
         const next = nextIndexed.byActivity.get(a.id);
@@ -351,6 +354,10 @@ export function useSetActivityStartDate(projectId: string) {
           historyRows.push({
             projectId, entityType: "activity", entityId: a.id, field: "planned_start",
             oldValue: prev.plannedStart, newValue: next.plannedStart, sessionNote: "engine_cascade",
+          });
+          historyRows.push({
+            projectId, entityType: "activity", entityId: a.id, field: "planned_finish",
+            oldValue: prev.plannedFinish, newValue: next.plannedFinish, sessionNote: "engine_cascade",
           });
         }
       }
@@ -379,7 +386,6 @@ export function useSetActivityStartDate(projectId: string) {
         });
       }
 
-      const sessionId = useUiStore.getState().editSessionId;
       const cache = qc.getQueryData<BootstrapData>(["schedule", projectId]);
       const visibility = cache?.project.comment_visibility_default === "shared" ? "shared" : "internal";
       historyRows.push({
