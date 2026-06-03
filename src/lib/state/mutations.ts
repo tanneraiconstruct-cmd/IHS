@@ -6,6 +6,7 @@ import type {
   BootstrapData, DbActivity, DbActivityHistory, DbDependency,
 } from "@/lib/schedule/types";
 import { runRecalc } from "./recalc";
+import { buildNewActivity } from "./create-activity";
 import { useUiStore } from "./ui-store";
 import { toast } from "./toasts";
 
@@ -308,6 +309,59 @@ export function useInsertDependency(projectId: string) {
         [{
           projectId, entityType: "dependency", entityId: data.id, field: "created",
           oldValue: null, newValue: `${vars.predecessorId}→${vars.successorId} ${vars.type}+${vars.lag}`,
+        }],
+        sessionId,
+        visibility,
+        user.id,
+      );
+    },
+  });
+}
+
+export function useCreateActivity(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: ["createActivity", projectId],
+    mutationFn: async (vars: { wbsNodeId: string; name: string; duration: number }) => {
+      const sb = createSupabaseBrowserClient();
+      const data = qc.getQueryData<BootstrapData>(["schedule", projectId]);
+      if (!data) throw new Error("No schedule cache");
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) throw new Error("No user");
+
+      const id = crypto.randomUUID();
+      const newRow = buildNewActivity(data, {
+        id,
+        wbsNodeId: vars.wbsNodeId,
+        name: vars.name,
+        duration: vars.duration,
+      });
+
+      const { data: inserted, error } = await sb
+        .from("activities")
+        .insert(newRow)
+        .select(ACTIVITY_SELECT)
+        .single();
+
+      if (error || !inserted) {
+        toast.error(`Add task failed: ${error?.message ?? "unknown"}`);
+        return;
+      }
+
+      const insertedActivity = inserted as unknown as DbActivity;
+      qc.setQueryData(["schedule", projectId], (prev: BootstrapData | undefined) => {
+        if (!prev) return prev;
+        return { ...prev, activities: [...prev.activities, insertedActivity] };
+      });
+      markInflight(insertedActivity.id);
+
+      const sessionId = useUiStore.getState().editSessionId;
+      const visibility = data.project.comment_visibility_default === "shared" ? "shared" : "internal";
+      await insertHistoryRows(
+        sb,
+        [{
+          projectId, entityType: "activity", entityId: insertedActivity.id, field: "created",
+          oldValue: null, newValue: vars.name,
         }],
         sessionId,
         visibility,
