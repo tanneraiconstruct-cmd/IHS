@@ -49,7 +49,10 @@ export function buildNewActivity(
   };
   const indexed = runRecalc(candidate);
   const r = indexed.byActivity.get(base.id);
-  if (!r) return base;
+  if (!r) {
+    console.error(`buildNewActivity: recalc did not return a result for new activity ${base.id}; persisting row with null dates`);
+    return base;
+  }
 
   return {
     ...base,

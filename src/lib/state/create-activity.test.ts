@@ -50,8 +50,10 @@ describe("buildNewActivity", () => {
       id: "new-1", wbsNodeId, name: "Demob", duration: 3,
     });
     // With no dependencies, a 3-day task starts at the project start (Mon 2026-05-04).
+    // Engine uses exclusive-end convention: finish = first non-working moment after last day,
+    // so a 3-day task Mon–Wed has planned_finish 2026-05-07 (Thu).
     expect(row.planned_start).toBe("2026-05-04");
-    expect(row.planned_finish).not.toBeNull();
+    expect(row.planned_finish).toBe("2026-05-07");
     expect(row.is_critical).toBe(true); // sole open-ended activity is critical
   });
 });
