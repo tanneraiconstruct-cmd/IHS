@@ -3,12 +3,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { markInflight } from "@/lib/realtime/echo-set";
 import type {
-  BootstrapData, DbActivity, DbActivityHistory, DbDependency,
+  BootstrapData, DbActivity, DbActivityConstraint, DbActivityHistory, DbDependency,
 } from "@/lib/schedule/types";
 import { runRecalc } from "./recalc";
 import { buildNewActivity } from "./create-activity";
+import { applyOptimisticConstraint } from "./constraint-helpers";
 import { useUiStore } from "./ui-store";
 import { toast } from "./toasts";
+
+const CONSTRAINT_SELECT = "id, project_id, activity_id, type, constraint_date";
 
 const ACTIVITY_SELECT =
   "id, project_id, wbs_node_id, name, activity_type, original_duration, remaining_duration, " +
@@ -263,6 +266,126 @@ export function useSaveActivity(projectId: string) {
 
       // Write history rows last so a write failure doesn't roll back the save.
       const visibility = data.project.comment_visibility_default === "shared" ? "shared" : "internal";
+      await insertHistoryRows(sb, historyRows, sessionId, visibility, user.id);
+    },
+  });
+}
+
+/**
+ * Set, change, or clear a task's start date by upserting a soft SNET constraint.
+ * date=null clears it (no-op constraint). Cascades engine-shifted dates + history,
+ * mirroring useSaveActivity.
+ */
+export function useSetActivityStartDate(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: ["setStartDate", projectId],
+    mutationFn: async (vars: { activityId: string; date: string | null }) => {
+      const sb = createSupabaseBrowserClient();
+      const data = qc.getQueryData<BootstrapData>(["schedule", projectId]);
+      if (!data) throw new Error("No schedule cache");
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) throw new Error("No user");
+
+      const existing = data.constraints.find((c) => c.activity_id === vars.activityId);
+      const constraintId = existing?.id ?? crypto.randomUUID();
+      const oldDate = existing?.constraint_date ?? null;
+
+      const optimistic = applyOptimisticConstraint(data, vars.activityId, vars.date, constraintId);
+      const prevIndexed = runRecalc(data);
+      const nextIndexed = runRecalc(optimistic);
+      qc.setQueryData(["schedule", projectId], optimistic);
+
+      const { data: inserted, error } = await sb
+        .from("activity_constraints")
+        .upsert(
+          {
+            id: constraintId,
+            project_id: projectId,
+            activity_id: vars.activityId,
+            type: "SNET",
+            constraint_date: vars.date,
+          },
+          { onConflict: "activity_id" },
+        )
+        .select(CONSTRAINT_SELECT)
+        .single();
+
+      if (error || !inserted) {
+        qc.setQueryData(["schedule", projectId], (cur: BootstrapData | undefined) => {
+          if (!cur) return cur;
+          const constraints = existing
+            ? cur.constraints.map((c) => (c.id === existing.id ? existing : c))
+            : cur.constraints.filter((c) => c.id !== constraintId);
+          return { ...cur, constraints };
+        });
+        toast.error(`Set start date failed: ${error?.message ?? "unknown"}`);
+        return;
+      }
+
+      const insertedConstraint = inserted as unknown as DbActivityConstraint;
+      qc.setQueryData(["schedule", projectId], (cur: BootstrapData | undefined) => {
+        if (!cur) return cur;
+        const has = cur.constraints.some((c) => c.id === insertedConstraint.id);
+        const constraints = has
+          ? cur.constraints.map((c) => (c.id === insertedConstraint.id ? insertedConstraint : c))
+          : cur.constraints.map((c) => (c.activity_id === vars.activityId ? insertedConstraint : c));
+        return { ...cur, constraints };
+      });
+      markInflight(insertedConstraint.id);
+
+      const cascadeUpdates: DbActivity[] = [];
+      const historyRows: HistoryRowInput[] = [];
+      for (const a of optimistic.activities) {
+        const prev = prevIndexed.byActivity.get(a.id);
+        const next = nextIndexed.byActivity.get(a.id);
+        if (!prev || !next) continue;
+        if (prev.plannedStart !== next.plannedStart || prev.plannedFinish !== next.plannedFinish) {
+          cascadeUpdates.push({
+            ...a,
+            planned_start: next.plannedStart, planned_finish: next.plannedFinish,
+            early_start: next.earlyStart, early_finish: next.earlyFinish,
+            late_start: next.lateStart, late_finish: next.lateFinish,
+            total_float: next.totalFloat, free_float: next.freeFloat, is_critical: next.isCritical,
+          });
+          historyRows.push({
+            projectId, entityType: "activity", entityId: a.id, field: "planned_start",
+            oldValue: prev.plannedStart, newValue: next.plannedStart, sessionNote: "engine_cascade",
+          });
+        }
+      }
+      if (cascadeUpdates.length > 0) {
+        const results = await Promise.all(
+          cascadeUpdates.map((a) =>
+            sb.from("activities").update({
+              planned_start: a.planned_start, planned_finish: a.planned_finish,
+              early_start: a.early_start, early_finish: a.early_finish,
+              late_start: a.late_start, late_finish: a.late_finish,
+              total_float: a.total_float, free_float: a.free_float, is_critical: a.is_critical,
+              version: a.version + 1,
+            }).eq("id", a.id),
+          ),
+        );
+        const cascadeErr = results.find((r) => r.error)?.error;
+        if (cascadeErr) toast.warn(`Cascade write failed: ${cascadeErr.message}`);
+        qc.setQueryData(["schedule", projectId], (cur: BootstrapData | undefined) => {
+          if (!cur) return cur;
+          const byId = new Map(cascadeUpdates.map((a) => [a.id, a]));
+          return {
+            ...cur,
+            activities: cur.activities.map((a) =>
+              byId.has(a.id) ? { ...byId.get(a.id)!, version: a.version + 1 } : a),
+          };
+        });
+      }
+
+      const sessionId = useUiStore.getState().editSessionId;
+      const cache = qc.getQueryData<BootstrapData>(["schedule", projectId]);
+      const visibility = cache?.project.comment_visibility_default === "shared" ? "shared" : "internal";
+      historyRows.push({
+        projectId, entityType: "activity", entityId: vars.activityId, field: "start_constraint",
+        oldValue: oldDate, newValue: vars.date,
+      });
       await insertHistoryRows(sb, historyRows, sessionId, visibility, user.id);
     },
   });
