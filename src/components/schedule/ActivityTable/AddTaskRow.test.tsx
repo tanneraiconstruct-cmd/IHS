@@ -52,6 +52,18 @@ describe("AddTaskRow", () => {
     expect(screen.getByRole("button", { name: /add task/i })).toBeInTheDocument();
   });
 
+  it("defaults a zero/blank duration to 1", async () => {
+    const user = userEvent.setup();
+    render(<AddTaskRow wbsNodeId="G" depth={1} projectId="p" />);
+    await user.click(screen.getByRole("button", { name: /add task/i }));
+    await user.type(screen.getByPlaceholderText(/task name/i), "Demob");
+    const dur = screen.getByLabelText(/duration in days/i);
+    await user.clear(dur);
+    await user.type(dur, "0");
+    await user.keyboard("{Enter}");
+    expect(mutate).toHaveBeenCalledWith({ wbsNodeId: "G", name: "Demob", duration: 1 });
+  });
+
   it("commits the task on blur when focus leaves the row", async () => {
     const user = userEvent.setup();
     render(<AddTaskRow wbsNodeId="G" depth={1} projectId="p" />);

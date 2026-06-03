@@ -34,7 +34,7 @@ export function AddTaskRow({ wbsNodeId, depth, projectId }: Props) {
     create.mutate({
       wbsNodeId,
       name: trimmed,
-      duration: Number.isNaN(n) || n < 0 ? 1 : n,
+      duration: Number.isNaN(n) || n < 1 ? 1 : n,
     });
     reset();
   }

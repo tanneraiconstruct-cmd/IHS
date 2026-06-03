@@ -41,7 +41,10 @@ export function ActivityTable({ bootstrap, indexed, projectId }: Props) {
   }
 
   const editMode = useUiStore((s) => s.mode) === "edit";
-  const flat = flattenForRender(tree, expanded, editMode);
+  const flat = useMemo(
+    () => flattenForRender(tree, expanded, editMode),
+    [tree, expanded, editMode],
+  );
 
   return (
     <div className="h-full overflow-y-auto">
