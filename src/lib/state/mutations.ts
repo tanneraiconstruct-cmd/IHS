@@ -356,7 +356,8 @@ export function useCreateActivity(projectId: string) {
       markInflight(insertedActivity.id);
 
       const sessionId = useUiStore.getState().editSessionId;
-      const visibility = data.project.comment_visibility_default === "shared" ? "shared" : "internal";
+      const cache = qc.getQueryData<BootstrapData>(["schedule", projectId]);
+      const visibility = cache?.project.comment_visibility_default === "shared" ? "shared" : "internal";
       await insertHistoryRows(
         sb,
         [{
