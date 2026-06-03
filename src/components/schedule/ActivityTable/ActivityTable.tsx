@@ -46,6 +46,11 @@ export function ActivityTable({ bootstrap, indexed, projectId }: Props) {
     [tree, expanded, editMode],
   );
 
+  const constraintsByActivity = useMemo(
+    () => new Map(bootstrap.constraints.map((c) => [c.activity_id, c])),
+    [bootstrap.constraints],
+  );
+
   return (
     <div className="h-full overflow-y-auto">
       {flat.map((row) =>
@@ -64,6 +69,7 @@ export function ActivityTable({ bootstrap, indexed, projectId }: Props) {
             onToggle={toggle}
             indexed={indexed}
             projectId={projectId}
+            constraint={row.kind === "activity" ? constraintsByActivity.get(row.id) : undefined}
           />
         ),
       )}

@@ -1,11 +1,11 @@
 "use client";
 
 import { clsx } from "clsx";
-import { ChevronDown, ChevronRight, Diamond } from "lucide-react";
+import { ChevronDown, ChevronRight, Diamond, Pin } from "lucide-react";
 import { useRef, useState } from "react";
 import type { TreeRow } from "./utils";
-import type { IndexedResult } from "@/lib/schedule/types";
-import { useSaveActivity } from "@/lib/state/mutations";
+import type { IndexedResult, DbActivityConstraint } from "@/lib/schedule/types";
+import { useSaveActivity, useSetActivityStartDate } from "@/lib/state/mutations";
 import { useUiStore } from "@/lib/state/ui-store";
 
 interface Props {
@@ -14,15 +14,17 @@ interface Props {
   onToggle: (id: string) => void;
   indexed: IndexedResult;
   projectId: string;
+  constraint?: DbActivityConstraint;
 }
 
-export function WbsRow({ row, expanded, onToggle, indexed, projectId }: Props) {
+export function WbsRow({ row, expanded, onToggle, indexed, projectId, constraint }: Props) {
   const selectedId = useUiStore((s) => s.selectedActivityId);
   const select = useUiStore((s) => s.select);
   const mode = useUiStore((s) => s.mode);
   const save = useSaveActivity(projectId);
+  const setStartDate = useSetActivityStartDate(projectId);
   const indentPx = row.depth * 16;
-  const [editingField, setEditingField] = useState<"name" | "duration" | null>(null);
+  const [editingField, setEditingField] = useState<"name" | "duration" | "start" | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (row.kind === "group") {
@@ -61,6 +63,14 @@ export function WbsRow({ row, expanded, onToggle, indexed, projectId }: Props) {
         id: a.id,
         patch: { original_duration: n, remaining_duration: n },
       });
+    }
+  }
+  function commitStartDate(value: string) {
+    setEditingField(null);
+    const date = value.trim() === "" ? null : value;
+    const current = constraint?.constraint_date ?? null;
+    if (date !== current) {
+      setStartDate.mutate({ activityId: a.id, date });
     }
   }
 
@@ -119,8 +129,34 @@ export function WbsRow({ row, expanded, onToggle, indexed, projectId }: Props) {
           </span>
         )
       )}
-      <span className="ml-2 text-[10px] text-slate-500">
-        {r?.plannedStart ?? "—"} → {r?.plannedFinish ?? "—"}
+      <span className="ml-2 flex items-center gap-0.5 text-[10px] text-slate-500">
+        {constraint?.constraint_date && (
+          <Pin data-testid="start-constraint-pin" size={9} className="text-sky-500" />
+        )}
+        {editingField === "start" ? (
+          <input
+            type="date"
+            data-testid="start-date-input"
+            defaultValue={constraint?.constraint_date ?? r?.plannedStart ?? ""}
+            autoFocus
+            onBlur={(e) => commitStartDate(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Escape") setEditingField(null);
+            }}
+            className="rounded border border-sky-300 px-1 text-[10px]"
+          />
+        ) : (
+          <span
+            data-testid="start-date-cell"
+            className="cursor-text"
+            onDoubleClick={() => canEdit && setEditingField("start")}
+          >
+            {r?.plannedStart ?? "—"}
+          </span>
+        )}
+        {" → "}
+        {r?.plannedFinish ?? "—"}
       </span>
     </div>
   );
