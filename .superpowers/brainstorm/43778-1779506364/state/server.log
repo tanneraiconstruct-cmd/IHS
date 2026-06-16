@@ -1,0 +1,7 @@
+{"type":"server-started","port":62227,"host":"127.0.0.1","url_host":"localhost","url":"http://localhost:62227","screen_dir":"/Users/tanner/IHS- Scheduling Tool/.superpowers/brainstorm/43778-1779506364/content","state_dir":"/Users/tanner/IHS- Scheduling Tool/.superpowers/brainstorm/43778-1779506364/state"}
+{"type":"screen-added","file":"/Users/tanner/IHS- Scheduling Tool/.superpowers/brainstorm/43778-1779506364/content/welcome.html"}
+{"type":"screen-added","file":"/Users/tanner/IHS- Scheduling Tool/.superpowers/brainstorm/43778-1779506364/content/aesthetic.html"}
+{"source":"user-event","type":"click","text":"GanttListCal\n          ⛓ Critical✎ Edit\n        \n        \n          \n            ▸ Foundations\n              Excavate\n              Pour footings\n            ▸ Framing\n          \n          \n            Excavate\n            Pour\n            Frame\n            MEP\n          \n        \n      \n    \n    \n      A · Procore-neutral\n      Light gray/blue, dense, utilitarian. Closest to the reference product. Lowest-risk choice for users coming from Procore.","choice":"procore","id":null,"timestamp":1779506498457}
+{"type":"screen-added","file":"/Users/tanner/IHS- Scheduling Tool/.superpowers/brainstorm/43778-1779506364/content/waiting-1.html"}
+{"type":"screen-added","file":"/Users/tanner/IHS- Scheduling Tool/.superpowers/brainstorm/43778-1779506364/content/mockup-v1.html"}
+{"type":"server-stopped","reason":"idle timeout"}

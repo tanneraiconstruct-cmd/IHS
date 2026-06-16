@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>IHS Schedule — UI Mockup</title>
+  <meta name="viewport" content="width=1280, initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* ===== Mockup-specific styles (rest is Tailwind utility classes) ===== */
+    html, body { height: 100%; margin: 0; }
+    body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+
+    /* View-switcher tabs */
+    .tab {
+      padding: 4px 10px;
+      font-size: 12px;
+      color: #475569;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+    }
+    .tab:hover { background: #f1f5f9; }
+    .tab-active {
+      background: #0284c7;
+      border-color: #0284c7;
+      color: #fff;
+    }
+
+    /* Toolbar buttons */
+    .tb-btn {
+      padding: 4px 8px;
+      font-size: 12px;
+      color: #475569;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .tb-btn:hover { background: #e2e8f0; }
+    .tb-btn.on {
+      background: #fef2f2;
+      color: #dc2626;
+      border-color: #fecaca;
+    }
+
+    /* Gantt sizing */
+    :root {
+      --day-w: 28px;
+      --row-h: 36px;
+      --table-w: 320px;
+      --side-w: 320px;
+    }
+
+    /* Gantt row striping */
+    .gantt-row {
+      height: var(--row-h);
+      border-bottom: 1px solid #f1f5f9;
+      position: relative;
+    }
+    .gantt-row.group { background: #f8fafc; }
+    .gantt-row.selected { background: #e0f2fe !important; }
+
+    /* Day grid background on Gantt */
+    .gantt-grid {
+      background-image:
+        linear-gradient(to right, #e2e8f0 1px, transparent 1px),
+        linear-gradient(to right, #f1f5f9 1px, transparent 1px);
+      background-size:
+        calc(var(--day-w) * 7) 100%,
+        var(--day-w) 100%;
+    }
+
+    /* Gantt bar */
+    .bar {
+      position: absolute;
+      top: 10px;
+      height: 16px;
+      border-radius: 3px;
+      font-size: 10px;
+      line-height: 16px;
+      color: #fff;
+      padding: 0 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      cursor: pointer;
+      box-shadow: 0 1px 0 rgba(0,0,0,0.1);
+    }
+    .bar.critical { background: #dc2626; }
+    .bar.normal { background: #475569; }
+    .bar.group-bar { background: #cbd5e1; color: #334155; height: 8px; top: 14px; border-radius: 2px; box-shadow: none; }
+    .bar.group-bar::before,
+    .bar.group-bar::after {
+      content: "";
+      position: absolute;
+      width: 6px;
+      height: 8px;
+      background: #475569;
+    }
+    .bar.group-bar::before { left: 0; clip-path: polygon(0 0, 100% 0, 100% 30%, 30% 30%, 30% 100%, 0 100%); }
+    .bar.group-bar::after  { right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 70% 100%, 70% 30%, 0 30%); }
+    .bar.warning { outline: 2px solid #f59e0b; outline-offset: -2px; }
+    .bar .pct {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      background: rgba(0,0,0,0.32);
+      pointer-events: none;
+    }
+
+    /* Milestone diamond */
+    .milestone {
+      position: absolute;
+      top: 12px;
+      width: 14px;
+      height: 14px;
+      background: #0f172a;
+      transform: rotate(45deg);
+      cursor: pointer;
+    }
+    .milestone.critical { background: #dc2626; }
+
+    /* Edit Mode visual changes */
+    body.edit-mode .bar { outline: 1px dashed rgba(255,255,255,0.6); outline-offset: -2px; cursor: ew-resize; }
+    body.edit-mode .bar::after {
+      content: "";
+      position: absolute;
+      right: 0; top: 0; bottom: 0;
+      width: 4px;
+      background: rgba(255,255,255,0.5);
+      cursor: ew-resize;
+    }
+    body.edit-mode .milestone { outline: 1px dashed #f59e0b; }
+    body.edit-mode .at-name { background: #fffbeb; }
+    body.edit-mode #edit-banner { display: flex; }
+    body.edit-mode #edit-mode-btn {
+      background: #f59e0b;
+      color: white;
+      border-color: #d97706;
+    }
+
+    /* Dependency SVG layer */
+    #dep-layer {
+      position: absolute;
+      top: 32px; /* below timeline header */
+      left: 0;
+      pointer-events: none;
+    }
+    #dep-layer polyline { fill: none; stroke: #94a3b8; stroke-width: 1; }
+    #dep-layer polyline.inactive { stroke-dasharray: 4 3; stroke: #cbd5e1; }
+    #dep-layer polyline.critical { stroke: #dc2626; }
+    #dep-layer .arrow-head { fill: #94a3b8; }
+    #dep-layer .arrow-head.critical { fill: #dc2626; }
+    #dep-layer .arrow-head.inactive { fill: #cbd5e1; }
+
+    /* Today line */
+    .today-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ef4444;
+      z-index: 5;
+      pointer-events: none;
+    }
+    .today-line::after {
+      content: "Today";
+      position: absolute;
+      top: 0;
+      left: 4px;
+      font-size: 10px;
+      color: #ef4444;
+      background: #fee2e2;
+      padding: 1px 4px;
+      border-radius: 2px;
+      font-weight: 600;
+    }
+
+    /* Activity table row */
+    .at-row {
+      display: grid;
+      grid-template-columns: 1fr 48px 48px;
+      align-items: center;
+      height: var(--row-h);
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .at-row.group {
+      background: #f8fafc;
+      font-weight: 600;
+      font-size: 12px;
+      color: #334155;
+    }
+    .at-row.selected { background: #e0f2fe; }
+    .at-row:hover { background: #f8fafc; }
+    .at-row.warning { background: #fffbeb; }
+    .at-row .at-name {
+      padding-left: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .at-row .at-dur, .at-row .at-float {
+      text-align: right;
+      padding-right: 8px;
+      font-size: 12px;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+    }
+    .at-row .at-float.critical { color: #dc2626; font-weight: 600; }
+    .at-row .at-float.negative { color: #dc2626; font-weight: 600; }
+
+    .indent { display: inline-block; width: 14px; }
+    .caret { display: inline-block; width: 12px; color: #64748b; }
+
+    /* Feed entry */
+    .feed-entry {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+    .feed-entry .meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+    .feed-entry .avatar {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: #0284c7;
+      color: white;
+      font-size: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+    }
+    .feed-entry.change .avatar { background: #475569; }
+    .chip {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-weight: 500;
+    }
+    .chip.internal { background: #ede9fe; color: #6d28d9; }
+    .chip.shared { background: #d1fae5; color: #047857; }
+    .chip.change { background: #f1f5f9; color: #475569; }
+
+    /* Calendar */
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 1px;
+      background: #e2e8f0;
+      border: 1px solid #e2e8f0;
+    }
+    .cal-day {
+      background: #fff;
+      min-height: 96px;
+      padding: 4px;
+      font-size: 11px;
+    }
+    .cal-day.other-month { background: #f8fafc; color: #cbd5e1; }
+    .cal-day .date { font-weight: 600; color: #475569; font-size: 11px; }
+    .cal-day.today .date {
+      background: #ef4444;
+      color: white;
+      padding: 1px 6px;
+      border-radius: 10px;
+    }
+    .cal-chip {
+      display: block;
+      margin-top: 3px;
+      padding: 1px 4px;
+      font-size: 10px;
+      border-radius: 2px;
+      color: white;
+      background: #475569;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .cal-chip.critical { background: #dc2626; }
+    .cal-chip.milestone { background: #0f172a; }
+
+    /* Lookahead */
+    .lh-grid {
+      display: grid;
+      grid-template-columns: 240px repeat(21, 1fr);
+      gap: 1px;
+      background: #e2e8f0;
+      font-size: 12px;
+    }
+    .lh-cell { background: #fff; padding: 4px 6px; min-height: 32px; }
+    .lh-cell.header { background: #f8fafc; font-weight: 600; font-size: 10px; color: #475569; text-align: center; padding: 6px 2px; }
+    .lh-cell.header.weekend { background: #f1f5f9; color: #94a3b8; }
+    .lh-cell.weekend { background: #f8fafc; }
+    .lh-cell.active { background: #475569; }
+    .lh-cell.active.critical { background: #dc2626; }
+    .lh-cell.active.milestone { background: #0f172a; }
+
+    /* List view */
+    .list-table { font-size: 12px; }
+    .list-table th {
+      background: #f8fafc;
+      color: #475569;
+      font-weight: 600;
+      text-align: left;
+      padding: 6px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    .list-table td {
+      padding: 6px 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .list-table tr:hover td { background: #f8fafc; }
+    .list-table tr.group td { background: #f1f5f9; font-weight: 600; color: #334155; }
+    .list-table .crit-pill {
+      background: #fef2f2;
+      color: #dc2626;
+      padding: 1px 6px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 10px;
+    }
+    .list-table .neg-float {
+      color: #dc2626;
+      font-weight: 600;
+    }
+
+    /* Scrollbars (subtle) */
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+  </style>
+</head>
+<body class="bg-white text-slate-900 flex flex-col h-screen">
+
+  <!-- ============ TOP TOOLBAR ============ -->
+  <header class="h-12 flex items-center gap-3 px-4 border-b border-slate-200 bg-slate-50">
+    <div class="flex items-center gap-2">
+      <div class="w-7 h-7 rounded bg-sky-600 text-white text-xs flex items-center justify-center font-semibold">IHS</div>
+      <div>
+        <div class="text-sm font-semibold leading-tight">IHS Schedule</div>
+        <div class="text-[11px] text-slate-500 leading-tight">Maple Lot 14 — Residential</div>
+      </div>
+    </div>
+
+    <nav id="view-switcher" class="ml-6 flex gap-1">
+      <button data-view="gantt"     class="tab tab-active">Gantt</button>
+      <button data-view="list"      class="tab">List</button>
+      <button data-view="calendar"  class="tab">Calendar</button>
+      <button data-view="lookahead" class="tab">Lookahead</button>
+    </nav>
+
+    <div class="ml-auto flex items-center gap-1 text-xs">
+      <button class="tb-btn">⏲ Today</button>
+      <div class="flex items-center gap-1 px-2">
+        <span class="text-slate-400">🔍</span>
+        <button class="tb-btn px-1">−</button>
+        <span class="text-slate-600 px-1">Week</span>
+        <button class="tb-btn px-1">+</button>
+      </div>
+      <button id="critical-toggle" class="tb-btn">⛓ Critical Path</button>
+      <button class="tb-btn">▾ Filters</button>
+      <button class="tb-btn">▾ Baseline</button>
+      <button id="edit-mode-btn" class="ml-2 px-3 py-1 rounded border border-slate-300 text-xs bg-white hover:bg-slate-50">✎ Edit Mode</button>
+    </div>
+  </header>
+
+  <!-- ============ EDIT-MODE BANNER ============ -->
+  <div id="edit-banner" class="hidden h-8 px-4 bg-amber-500 text-white text-xs items-center gap-3">
+    <span class="font-semibold">✎ Editing</span>
+    <span>Changes are local until saved. Each change writes a feed entry.</span>
+    <div class="ml-auto flex gap-2">
+      <button class="px-3 py-0.5 rounded bg-white text-amber-700 font-semibold">Save edits</button>
+      <button class="px-3 py-0.5 rounded border border-white/40">Discard</button>
+    </div>
+  </div>
+
+  <!-- ============ MAIN BODY ============ -->
+  <main class="flex-1 flex overflow-hidden">
+
+    <!-- LEFT: Activity table -->
+    <section id="activity-table" class="border-r border-slate-200 overflow-y-auto bg-white" style="width: var(--table-w);">
+      <div class="sticky top-0 z-10 bg-slate-100 border-b border-slate-200 grid"
+           style="grid-template-columns: 1fr 48px 48px; height: 32px; align-items: center;">
+        <div class="px-2 text-[11px] uppercase tracking-wide text-slate-500 font-semibold">Activity</div>
+        <div class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold text-right pr-2">Dur</div>
+        <div class="text-[11px] uppercase tracking-wide text-slate-500 font-semibold text-right pr-2">Float</div>
+      </div>
+      <div id="activity-rows"></div>
+    </section>
+
+    <!-- CENTER: View area -->
+    <section id="view-area" class="flex-1 overflow-auto relative bg-white">
+
+      <!-- Gantt view -->
+      <div id="view-gantt" class="view">
+        <div id="gantt-timeline-header" class="sticky top-0 bg-slate-50 border-b border-slate-200 z-10"></div>
+        <div id="gantt-body" class="relative gantt-grid">
+          <svg id="dep-layer"></svg>
+          <div id="gantt-bars" class="relative"></div>
+        </div>
+      </div>
+
+      <!-- List view -->
+      <div id="view-list" class="view hidden p-0">
+        <table class="list-table w-full">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Activity</th>
+              <th>Start</th>
+              <th>Finish</th>
+              <th>Dur</th>
+              <th>% Comp</th>
+              <th>Float</th>
+              <th>Status</th>
+              <th>Responsible</th>
+            </tr>
+          </thead>
+          <tbody id="list-rows"></tbody>
+        </table>
+      </div>
+
+      <!-- Calendar view -->
+      <div id="view-calendar" class="view hidden p-4">
+        <div class="flex items-center gap-3 mb-3">
+          <button id="cal-prev" class="tb-btn">‹</button>
+          <div id="cal-title" class="text-base font-semibold"></div>
+          <button id="cal-next" class="tb-btn">›</button>
+          <div class="ml-auto text-xs text-slate-500">Click an activity chip to open in side panel</div>
+        </div>
+        <div class="cal-grid mb-2 text-[11px] font-semibold text-slate-500">
+          <div class="cal-day other-month" style="min-height:0;padding:6px 4px;text-align:center">Sun</div>
+          <div class="cal-day other-month" style="min-height:0;padding:6px 4px;text-align:center">Mon</div>
+          <div class="cal-day other-month" style="min-height:0;padding:6px 4px;text-align:center">Tue</div>
+          <div class="cal-day other-month" style="min-height:0;padding:6px 4px;text-align:center">Wed</div>
+          <div class="cal-day other-month" style="min-height:0;padding:6px 4px;text-align:center">Thu</div>
+          <div class="cal-day other-month" style="min-height:0;padding:6px 4px;text-align:center">Fri</div>
+          <div class="cal-day other-month" style="min-height:0;padding:6px 4px;text-align:center">Sat</div>
+        </div>
+        <div id="calendar-grid" class="cal-grid"></div>
+      </div>
+
+      <!-- Lookahead view -->
+      <div id="view-lookahead" class="view hidden p-4">
+        <div class="flex items-baseline gap-3 mb-3">
+          <div class="text-base font-semibold">3-Week Lookahead</div>
+          <div class="text-xs text-slate-500" id="lookahead-window"></div>
+          <div class="ml-auto text-xs text-slate-500">Activities touching the window from the master schedule</div>
+        </div>
+        <div id="lookahead-grid"></div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Side panel feed -->
+    <aside id="side-panel" class="border-l border-slate-200 bg-white flex flex-col" style="width: var(--side-w);">
+      <div class="h-8 px-3 flex items-center gap-2 bg-slate-50 border-b border-slate-200 text-xs">
+        <span class="font-semibold">Project feed</span>
+        <select id="feed-filter" class="ml-auto text-xs border border-slate-200 rounded px-1 py-0.5 bg-white">
+          <option value="all">All</option>
+          <option value="comment">Comments</option>
+          <option value="change">Changes</option>
+        </select>
+        <select id="feed-scope" class="text-xs border border-slate-200 rounded px-1 py-0.5 bg-white">
+          <option value="project">Whole project</option>
+          <option value="activity">Selected activity</option>
+        </select>
+      </div>
+
+      <div id="selected-activity-card" class="hidden border-b border-slate-200 bg-sky-50 p-3 text-xs"></div>
+
+      <div id="feed-entries" class="flex-1 overflow-y-auto"></div>
+
+      <div class="border-t border-slate-200 p-2 bg-slate-50">
+        <div class="flex items-center gap-2 mb-2 text-[11px] text-slate-500">
+          <span>Post as:</span>
+          <button class="chip internal">Internal only</button>
+          <button class="chip shared">Shared w/ trades</button>
+        </div>
+        <textarea class="w-full text-xs border border-slate-300 rounded px-2 py-1 resize-none" rows="2" placeholder="Add a comment…"></textarea>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ============ SCRIPT ============ -->
+  <script>
+    /* ===== SAMPLE DATA ===== */
+    const PROJECT = {
+      name: "Maple Lot 14 — Residential",
+      start: "2026-06-01",
+      finish: "2026-09-18",
+      dataDate: "2026-06-29",
+      windowStart: "2026-06-01",
+      windowEnd:   "2026-09-30",
+    };
+
+    const ACTIVITIES = [
+      { id: "W1",  type: "group", wbsPath: ["Sitework"], name: "Sitework", expanded: true },
+      { id: "A1",  type: "task",  wbsPath: ["Sitework"], name: "Mobilize",          start: "2026-06-01", finish: "2026-06-03", duration: 3, percentComplete: 100, isCritical: true,  totalFloat: 0,  responsibleParty: "IHS Field" },
+      { id: "A2",  type: "task",  wbsPath: ["Sitework"], name: "Clear & grub",      start: "2026-06-04", finish: "2026-06-09", duration: 4, percentComplete: 100, isCritical: true,  totalFloat: 0,  responsibleParty: "IHS Field" },
+      { id: "A3",  type: "task",  wbsPath: ["Sitework"], name: "Rough grade",       start: "2026-06-10", finish: "2026-06-15", duration: 4, percentComplete: 60,  isCritical: true,  totalFloat: 0,  responsibleParty: "IHS Field" },
+
+      { id: "W2",  type: "group", wbsPath: ["Foundations"], name: "Foundations", expanded: true },
+      { id: "A4",  type: "task",      wbsPath: ["Foundations"], name: "Excavate footings",     start: "2026-06-16", finish: "2026-06-19", duration: 4, percentComplete: 25, isCritical: true, totalFloat: 0, responsibleParty: "IHS Field" },
+      { id: "A5",  type: "task",      wbsPath: ["Foundations"], name: "Form & rebar",          start: "2026-06-22", finish: "2026-06-26", duration: 5, percentComplete: 0,  isCritical: true, totalFloat: 0, responsibleParty: "IHS Field" },
+      { id: "A6",  type: "task",      wbsPath: ["Foundations"], name: "Pour footings",         start: "2026-06-29", finish: "2026-06-30", duration: 2, percentComplete: 0,  isCritical: true, totalFloat: 0, responsibleParty: "IHS Field" },
+      { id: "M1",  type: "milestone", wbsPath: ["Foundations"], name: "Slab cure complete",    start: "2026-07-06", finish: "2026-07-06", duration: 0,                       isCritical: true, totalFloat: 0 },
+      { id: "A7",  type: "task",      wbsPath: ["Foundations"], name: "Backfill",              start: "2026-07-07", finish: "2026-07-09", duration: 3, percentComplete: 0,  isCritical: false, totalFloat: 4, responsibleParty: "IHS Field" },
+
+      { id: "W3",  type: "group", wbsPath: ["Framing"], name: "Framing", expanded: true },
+      { id: "A8",  type: "task",  wbsPath: ["Framing"], name: "Floor system",                  start: "2026-07-07", finish: "2026-07-14", duration: 6, percentComplete: 0, isCritical: true, totalFloat: 0, responsibleParty: "IHS Carpentry" },
+      { id: "A9",  type: "task",  wbsPath: ["Framing"], name: "Wall framing",                  start: "2026-07-15", finish: "2026-07-24", duration: 8, percentComplete: 0, isCritical: true, totalFloat: 0, responsibleParty: "IHS Carpentry" },
+      { id: "A10", type: "task",  wbsPath: ["Framing"], name: "Roof framing",                  start: "2026-07-27", finish: "2026-08-04", duration: 7, percentComplete: 0, isCritical: true, totalFloat: 0, responsibleParty: "IHS Carpentry" },
+      { id: "A11", type: "task",  wbsPath: ["Framing"], name: "Sheathing & wrap",              start: "2026-08-05", finish: "2026-08-10", duration: 4, percentComplete: 0, isCritical: true, totalFloat: 0, responsibleParty: "IHS Carpentry" },
+      { id: "A12", type: "task",  wbsPath: ["Framing"], name: "Windows & exterior doors",      start: "2026-08-11", finish: "2026-08-14", duration: 4, percentComplete: 0, isCritical: false, totalFloat: 2, responsibleParty: "Pella Windows", hasWarning: true, warningText: "Delivery may slip — confirming" },
+
+      { id: "W4",  type: "group", wbsPath: ["MEP / Finish"], name: "MEP / Finish", expanded: true },
+      { id: "A13", type: "task",  wbsPath: ["MEP / Finish"], name: "Rough plumbing",           start: "2026-08-11", finish: "2026-08-17", duration: 5, percentComplete: 0, isCritical: false, totalFloat: 3, responsibleParty: "AcmePlumb (ext)" },
+      { id: "A14", type: "task",  wbsPath: ["MEP / Finish"], name: "Rough electrical",         start: "2026-08-11", finish: "2026-08-18", duration: 6, percentComplete: 0, isCritical: false, totalFloat: 3, responsibleParty: "Sparks Co (ext)" },
+      { id: "A15", type: "task",  wbsPath: ["MEP / Finish"], name: "HVAC rough-in",            start: "2026-08-13", finish: "2026-08-20", duration: 6, percentComplete: 0, isCritical: false, totalFloat: 2, responsibleParty: "AirFlow HVAC (ext)" },
+      { id: "A16", type: "task",  wbsPath: ["MEP / Finish"], name: "Insulation",               start: "2026-08-21", finish: "2026-08-25", duration: 3, percentComplete: 0, isCritical: false, totalFloat: 2, responsibleParty: "IHS Carpentry" },
+      { id: "A17", type: "task",  wbsPath: ["MEP / Finish"], name: "Drywall",                  start: "2026-08-26", finish: "2026-09-04", duration: 8, percentComplete: 0, isCritical: true, totalFloat: 0, responsibleParty: "Drywall Pros" },
+      { id: "A18", type: "task",  wbsPath: ["MEP / Finish"], name: "Paint",                    start: "2026-09-07", finish: "2026-09-11", duration: 5, percentComplete: 0, isCritical: true, totalFloat: 0, responsibleParty: "IHS Finish" },
+      { id: "A19", type: "task",  wbsPath: ["MEP / Finish"], name: "Flooring & trim",          start: "2026-09-14", finish: "2026-09-17", duration: 4, percentComplete: 0, isCritical: true, totalFloat: -2, responsibleParty: "IHS Finish", hasWarning: true, warningText: "Negative float: −2 days" },
+      { id: "M2",  type: "milestone", wbsPath: ["MEP / Finish"], name: "Substantial completion", start: "2026-09-18", finish: "2026-09-18", duration: 0, isCritical: true, totalFloat: 0 },
+    ];
+
+    const DEPENDENCIES = [
+      { id: "D1",  predecessorId: "A1",  successorId: "A2",  type: "FS", lag: 0, isActive: true  },
+      { id: "D2",  predecessorId: "A2",  successorId: "A3",  type: "FS", lag: 0, isActive: true  },
+      { id: "D3",  predecessorId: "A3",  successorId: "A4",  type: "FS", lag: 0, isActive: true  },
+      { id: "D4",  predecessorId: "A4",  successorId: "A5",  type: "FS", lag: 0, isActive: true  },
+      { id: "D5",  predecessorId: "A5",  successorId: "A6",  type: "FS", lag: 0, isActive: true  },
+      { id: "D6",  predecessorId: "A6",  successorId: "M1",  type: "FS", lag: 3, isActive: true  },
+      { id: "D7",  predecessorId: "M1",  successorId: "A7",  type: "FS", lag: 0, isActive: true  },
+      { id: "D8",  predecessorId: "M1",  successorId: "A8",  type: "FS", lag: 0, isActive: true  },
+      { id: "D9",  predecessorId: "A8",  successorId: "A9",  type: "FS", lag: 0, isActive: true  },
+      { id: "D10", predecessorId: "A9",  successorId: "A10", type: "FS", lag: 0, isActive: true  },
+      { id: "D11", predecessorId: "A10", successorId: "A11", type: "FS", lag: 0, isActive: true  },
+      { id: "D12", predecessorId: "A11", successorId: "A12", type: "FS", lag: 0, isActive: true  },
+      { id: "D13", predecessorId: "A11", successorId: "A13", type: "FS", lag: 0, isActive: true  },
+      { id: "D14", predecessorId: "A13", successorId: "A14", type: "SS", lag: 0, isActive: true  },
+      { id: "D15", predecessorId: "A14", successorId: "A15", type: "SS", lag: 2, isActive: true  },
+      { id: "D16", predecessorId: "A15", successorId: "A16", type: "FS", lag: 0, isActive: true  },
+      { id: "D17", predecessorId: "A16", successorId: "A17", type: "FS", lag: 0, isActive: true  },
+      { id: "D18", predecessorId: "A17", successorId: "A18", type: "FS", lag: 0, isActive: true  },
+      { id: "D19", predecessorId: "A18", successorId: "A19", type: "FS", lag: 0, isActive: true  },
+      { id: "D20", predecessorId: "A19", successorId: "M2",  type: "FS", lag: 0, isActive: true  },
+      { id: "D21", predecessorId: "A12", successorId: "A17", type: "FS", lag: 0, isActive: false },
+    ];
+
+    const FEED = [
+      { id: "F1", type: "comment", author: "Tanner",     avatar: "T", visibility: "internal", activityId: null,  body: "Slab pour pushed by rain Wed — keeping margin in float", ts: "2026-06-26 14:02" },
+      { id: "F2", type: "change",  actor:  "Tanner",     visibility: "internal", activityId: "A6",  body: "moved <strong>Pour footings</strong> +2 days (6/27 → 6/29)", ts: "2026-06-26 14:05" },
+      { id: "F3", type: "change",  actor:  "Engine",     visibility: "internal", activityId: "M1",  body: "recalculated <strong>Slab cure complete</strong> → 7/06", ts: "2026-06-26 14:05" },
+      { id: "F4", type: "comment", author: "AcmePlumb",  avatar: "A", visibility: "shared",   activityId: "A13", body: "Confirming crew on site 8/11 — need water on by then", ts: "2026-06-27 09:14" },
+      { id: "F5", type: "comment", author: "Tanner",     avatar: "T", visibility: "shared",   activityId: "A13", body: "Water tap scheduled for 8/08, all good", ts: "2026-06-27 09:30" },
+      { id: "F6", type: "change",  actor:  "Tanner",     visibility: "internal", activityId: "A12", body: "flagged <strong>Windows & exterior doors</strong> with delivery-risk note", ts: "2026-06-28 16:41" },
+    ];
+
+    /* ===== STATE ===== */
+    const state = {
+      view: "gantt",
+      criticalOnly: false,
+      editMode: false,
+      selectedActivityId: null,
+      feedFilter: "all",
+      feedScope: "project",
+      calMonth: 5, // June (0-indexed)
+      calYear: 2026,
+    };
+
+    /* ===== DATE HELPERS (UTC, day-grain) ===== */
+    function parseDate(iso) { return new Date(iso + "T00:00:00Z"); }
+    function addDaysIso(iso, days) {
+      const d = parseDate(iso); d.setUTCDate(d.getUTCDate() + days);
+      return d.toISOString().slice(0, 10);
+    }
+    function daysBetween(a, b) {
+      return Math.round((parseDate(b) - parseDate(a)) / 86400000);
+    }
+    function dayIndex(iso) { return daysBetween(PROJECT.windowStart, iso); }
+    function fmtShort(iso) {
+      const d = parseDate(iso);
+      return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    }
+    function fmtMonth(year, month0) {
+      return new Date(Date.UTC(year, month0, 1)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+    }
+
+    const DAY_W = 28;
+    const ROW_H = 36;
+    const TOTAL_DAYS = daysBetween(PROJECT.windowStart, PROJECT.windowEnd) + 1;
+    const GANTT_WIDTH = TOTAL_DAYS * DAY_W;
+
+    /* ===== ACTIVITY TABLE ===== */
+    function renderActivityTable() {
+      const host = document.getElementById("activity-rows");
+      host.innerHTML = "";
+      ACTIVITIES.forEach((a, idx) => {
+        if (state.criticalOnly && a.type !== "group" && !a.isCritical) return;
+        const row = document.createElement("div");
+        row.className = "at-row";
+        if (a.type === "group") row.classList.add("group");
+        if (a.hasWarning) row.classList.add("warning");
+        if (a.id === state.selectedActivityId) row.classList.add("selected");
+        row.dataset.activityId = a.id;
+        row.dataset.rowIndex = idx;
+
+        const indent = a.type === "group" ? "" : '<span class="indent"></span>';
+        const caret = a.type === "group" ? '<span class="caret">▾</span>' : "";
+        const icon = a.type === "milestone" ? '<span class="text-slate-900">◆</span>' : "";
+        const nameHtml = `
+          <div class="at-name">
+            ${indent}${caret}${icon}
+            <span class="${a.hasWarning ? "text-amber-700" : ""}">${a.name}</span>
+            ${a.responsibleParty ? `<span class="text-[10px] text-slate-400 ml-1">· ${a.responsibleParty}</span>` : ""}
+            ${a.hasWarning ? '<span class="text-amber-500 ml-1" title="' + (a.warningText||"") + '">⚠</span>' : ""}
+          </div>
+          <div class="at-dur">${a.type === "group" ? "" : (a.duration ?? "")}${a.type === "milestone" ? "ms" : ""}</div>
+          <div class="at-float ${a.type === "group" ? "" : (a.isCritical ? "critical" : (a.totalFloat < 0 ? "negative" : ""))}">
+            ${a.type === "group" ? "" : (a.totalFloat ?? "")}
+          </div>
+        `;
+        row.innerHTML = nameHtml;
+        row.addEventListener("click", () => selectActivity(a.id));
+        host.appendChild(row);
+      });
+    }
+
+    /* ===== GANTT: timeline header (months over weeks) ===== */
+    function renderGanttHeader() {
+      const host = document.getElementById("gantt-timeline-header");
+      host.style.width = GANTT_WIDTH + "px";
+      host.innerHTML = "";
+
+      // Month row
+      const monthRow = document.createElement("div");
+      monthRow.style.cssText = `position:relative; height:18px; border-bottom:1px solid #e2e8f0;`;
+
+      // Day row (each Sunday gets a label)
+      const dayRow = document.createElement("div");
+      dayRow.style.cssText = `position:relative; height:14px; font-size:10px; color:#64748b;`;
+
+      // Walk every day in the window
+      let curMonthStart = 0;
+      let curMonth = parseDate(PROJECT.windowStart).getUTCMonth();
+      let curYear = parseDate(PROJECT.windowStart).getUTCFullYear();
+
+      for (let i = 0; i < TOTAL_DAYS; i++) {
+        const iso = addDaysIso(PROJECT.windowStart, i);
+        const d = parseDate(iso);
+        const month = d.getUTCMonth();
+        const dow = d.getUTCDay();
+
+        // New month boundary → render the previous month label
+        if (month !== curMonth) {
+          const label = document.createElement("div");
+          label.style.cssText = `position:absolute; left:${curMonthStart * DAY_W}px; width:${(i - curMonthStart) * DAY_W}px; top:0; height:18px; padding:2px 6px; font-size:11px; color:#334155; font-weight:600; border-right:1px solid #e2e8f0; background:#f8fafc;`;
+          label.textContent = new Date(Date.UTC(curYear, curMonth, 1)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+          monthRow.appendChild(label);
+          curMonthStart = i;
+          curMonth = month;
+          curYear = d.getUTCFullYear();
+        }
+
+        // Week marker on Sunday
+        if (dow === 0) {
+          const tick = document.createElement("div");
+          tick.style.cssText = `position:absolute; left:${i * DAY_W}px; top:0; padding:1px 4px;`;
+          tick.textContent = fmtShort(iso);
+          dayRow.appendChild(tick);
+        }
+      }
+      // Trailing month
+      const lastLabel = document.createElement("div");
+      lastLabel.style.cssText = `position:absolute; left:${curMonthStart * DAY_W}px; width:${(TOTAL_DAYS - curMonthStart) * DAY_W}px; top:0; height:18px; padding:2px 6px; font-size:11px; color:#334155; font-weight:600; border-right:1px solid #e2e8f0; background:#f8fafc;`;
+      lastLabel.textContent = new Date(Date.UTC(curYear, curMonth, 1)).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+      monthRow.appendChild(lastLabel);
+
+      host.appendChild(monthRow);
+      host.appendChild(dayRow);
+    }
+
+    /* ===== GANTT: bars + dep layer ===== */
+    function renderGanttBars() {
+      const bars = document.getElementById("gantt-bars");
+      const dep = document.getElementById("dep-layer");
+      const body = document.getElementById("gantt-body");
+      body.style.width = GANTT_WIDTH + "px";
+      bars.style.width = GANTT_WIDTH + "px";
+      bars.style.height = (ACTIVITIES.length * ROW_H) + "px";
+
+      bars.innerHTML = "";
+      // Today line
+      const todayLeft = dayIndex(PROJECT.dataDate) * DAY_W;
+      const todayLine = document.createElement("div");
+      todayLine.className = "today-line";
+      todayLine.style.left = todayLeft + "px";
+      bars.appendChild(todayLine);
+
+      // Row backgrounds (used for striping + hover targets)
+      ACTIVITIES.forEach((a, idx) => {
+        const row = document.createElement("div");
+        row.className = "gantt-row";
+        if (a.type === "group") row.classList.add("group");
+        if (a.id === state.selectedActivityId) row.classList.add("selected");
+        row.style.top = (idx * ROW_H) + "px";
+        row.style.left = "0";
+        row.style.width = GANTT_WIDTH + "px";
+        row.style.position = "absolute";
+        row.style.height = ROW_H + "px";
+        row.dataset.activityId = a.id;
+        row.addEventListener("click", (e) => {
+          // ignore if clicking a bar (bar has its own handler that stops propagation)
+          selectActivity(a.id);
+        });
+        bars.appendChild(row);
+      });
+
+      // Bars / milestones / group bars
+      ACTIVITIES.forEach((a, idx) => {
+        if (state.criticalOnly && a.type !== "group" && !a.isCritical) return;
+        const top = idx * ROW_H;
+        if (a.type === "milestone") {
+          const ms = document.createElement("div");
+          ms.className = "milestone" + (a.isCritical ? " critical" : "");
+          ms.style.left = (dayIndex(a.start) * DAY_W + DAY_W/2 - 7) + "px";
+          ms.style.top = (top + 10) + "px";
+          ms.title = a.name;
+          ms.addEventListener("click", (e) => { e.stopPropagation(); selectActivity(a.id); });
+          bars.appendChild(ms);
+          return;
+        }
+
+        const left = dayIndex(a.start) * DAY_W;
+        const width = (daysBetween(a.start, a.finish) + 1) * DAY_W;
+
+        if (a.type === "group") {
+          // span from earliest to latest task in group
+          const kids = ACTIVITIES.filter(k => k.type !== "group" && k.wbsPath[0] === a.wbsPath[0]);
+          if (kids.length === 0) return;
+          const minS = kids.reduce((m, k) => k.start < m ? k.start : m, kids[0].start);
+          const maxF = kids.reduce((m, k) => k.finish > m ? k.finish : m, kids[0].finish);
+          const gleft = dayIndex(minS) * DAY_W;
+          const gwidth = (daysBetween(minS, maxF) + 1) * DAY_W;
+          const gb = document.createElement("div");
+          gb.className = "bar group-bar";
+          gb.style.left = gleft + "px";
+          gb.style.top = (top + 14) + "px";
+          gb.style.width = gwidth + "px";
+          gb.title = a.name;
+          bars.appendChild(gb);
+          return;
+        }
+
+        const bar = document.createElement("div");
+        bar.className = "bar " + (a.isCritical ? "critical" : "normal") + (a.hasWarning ? " warning" : "");
+        bar.style.left = left + "px";
+        bar.style.top = (top + 10) + "px";
+        bar.style.width = width + "px";
+        bar.dataset.activityId = a.id;
+        bar.title = `${a.name}  •  ${fmtShort(a.start)} – ${fmtShort(a.finish)}  •  ${a.duration}d  •  ${a.percentComplete || 0}%`;
+        bar.textContent = a.name;
+        if (a.percentComplete > 0) {
+          const pct = document.createElement("div");
+          pct.className = "pct";
+          pct.style.width = a.percentComplete + "%";
+          bar.appendChild(pct);
+        }
+        bar.addEventListener("click", (e) => { e.stopPropagation(); selectActivity(a.id); });
+        bars.appendChild(bar);
+      });
+
+      // Dependency lines
+      dep.setAttribute("width", GANTT_WIDTH);
+      dep.setAttribute("height", ACTIVITIES.length * ROW_H);
+      dep.style.width = GANTT_WIDTH + "px";
+      dep.style.height = (ACTIVITIES.length * ROW_H) + "px";
+      dep.innerHTML = "";
+
+      DEPENDENCIES.forEach(d => {
+        const pIdx = ACTIVITIES.findIndex(a => a.id === d.predecessorId);
+        const sIdx = ACTIVITIES.findIndex(a => a.id === d.successorId);
+        const pAct = ACTIVITIES[pIdx];
+        const sAct = ACTIVITIES[sIdx];
+        if (!pAct || !sAct) return;
+        if (state.criticalOnly && (!pAct.isCritical || !sAct.isCritical)) return;
+
+        // Source point depends on FS/SS/FF/SF
+        let sx, sy, tx, ty;
+        const pTop = pIdx * ROW_H + 18; // bar center
+        const sTop = sIdx * ROW_H + 18;
+
+        const pStartX = dayIndex(pAct.start) * DAY_W;
+        const pEndX   = (dayIndex(pAct.finish) + 1) * DAY_W;
+        const sStartX = dayIndex(sAct.start) * DAY_W;
+        const sEndX   = (dayIndex(sAct.finish) + 1) * DAY_W;
+
+        if (d.type === "FS") { sx = pEndX;   sy = pTop; tx = sStartX; ty = sTop; }
+        else if (d.type === "SS") { sx = pStartX; sy = pTop; tx = sStartX; ty = sTop; }
+        else if (d.type === "FF") { sx = pEndX;   sy = pTop; tx = sEndX;   ty = sTop; }
+        else /* SF */            { sx = pStartX; sy = pTop; tx = sEndX;   ty = sTop; }
+
+        const isCritical = pAct.isCritical && sAct.isCritical && d.isActive;
+        const cls = (d.isActive ? "" : "inactive") + (isCritical ? " critical" : "");
+
+        // L-shaped path with elbow
+        const midX = d.type === "SS" || d.type === "SF" ? Math.min(sx, tx) - 6 : Math.max(sx, tx - 6);
+        const points = `${sx},${sy} ${midX},${sy} ${midX},${ty} ${tx - 4},${ty}`;
+        const poly = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        poly.setAttribute("points", points);
+        if (cls.trim()) poly.setAttribute("class", cls.trim());
+        dep.appendChild(poly);
+
+        // Arrow head
+        const head = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        head.setAttribute("points", `${tx},${ty} ${tx-5},${ty-3} ${tx-5},${ty+3}`);
+        head.setAttribute("class", "arrow-head" + (isCritical ? " critical" : "") + (!d.isActive ? " inactive" : ""));
+        dep.appendChild(head);
+      });
+    }
+
+    /* ===== LIST VIEW ===== */
+    function renderListView() {
+      const host = document.getElementById("list-rows");
+      host.innerHTML = "";
+      ACTIVITIES.forEach(a => {
+        const tr = document.createElement("tr");
+        if (a.type === "group") tr.classList.add("group");
+        if (a.id === state.selectedActivityId) tr.style.background = "#e0f2fe";
+        if (a.type === "group") {
+          tr.innerHTML = `<td colspan="9">▾ ${a.name}</td>`;
+        } else {
+          tr.innerHTML = `
+            <td class="text-slate-400">${a.id}</td>
+            <td>
+              ${a.type === "milestone" ? '<span class="text-slate-900 mr-1">◆</span>' : ""}
+              <span class="${a.hasWarning ? "text-amber-700" : ""}">${a.name}</span>
+              ${a.hasWarning ? '<span class="text-amber-500 ml-1" title="'+(a.warningText||"")+'">⚠</span>' : ""}
+            </td>
+            <td>${fmtShort(a.start)}</td>
+            <td>${fmtShort(a.finish)}</td>
+            <td>${a.duration}d</td>
+            <td>${a.percentComplete ?? 0}%</td>
+            <td class="${a.totalFloat < 0 ? "neg-float" : ""}">${a.totalFloat}d</td>
+            <td>${a.isCritical ? '<span class="crit-pill">CRITICAL</span>' : ""}</td>
+            <td class="text-slate-600">${a.responsibleParty || ""}</td>
+          `;
+          tr.style.cursor = "pointer";
+          tr.addEventListener("click", () => selectActivity(a.id));
+        }
+        host.appendChild(tr);
+      });
+    }
+
+    /* ===== CALENDAR VIEW ===== */
+    function renderCalendar() {
+      document.getElementById("cal-title").textContent = fmtMonth(state.calYear, state.calMonth);
+      const host = document.getElementById("calendar-grid");
+      host.innerHTML = "";
+      const firstOfMonth = new Date(Date.UTC(state.calYear, state.calMonth, 1));
+      const firstDow = firstOfMonth.getUTCDay();
+      // Start grid from the Sunday on/before the 1st
+      const gridStart = new Date(firstOfMonth);
+      gridStart.setUTCDate(firstOfMonth.getUTCDate() - firstDow);
+      // Render 6 rows × 7 cols = 42 days
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(gridStart);
+        d.setUTCDate(gridStart.getUTCDate() + i);
+        const iso = d.toISOString().slice(0, 10);
+        const inMonth = d.getUTCMonth() === state.calMonth;
+        const isToday = iso === PROJECT.dataDate;
+        const cell = document.createElement("div");
+        cell.className = "cal-day" + (inMonth ? "" : " other-month") + (isToday ? " today" : "");
+        cell.innerHTML = `<div class="date">${d.getUTCDate()}</div>`;
+        // Activities on this day
+        let count = 0;
+        ACTIVITIES.forEach(a => {
+          if (a.type === "group") return;
+          if (a.start <= iso && a.finish >= iso) {
+            count++;
+            if (count <= 3) {
+              const chip = document.createElement("div");
+              chip.className = "cal-chip" + (a.isCritical ? " critical" : "") + (a.type === "milestone" ? " milestone" : "");
+              chip.textContent = (a.type === "milestone" ? "◆ " : "") + a.name;
+              chip.addEventListener("click", (e) => { e.stopPropagation(); selectActivity(a.id); });
+              cell.appendChild(chip);
+            }
+          }
+        });
+        if (count > 3) {
+          const more = document.createElement("div");
+          more.className = "text-[10px] text-slate-500 mt-1";
+          more.textContent = `+${count - 3} more`;
+          cell.appendChild(more);
+        }
+        host.appendChild(cell);
+      }
+    }
+
+    /* ===== LOOKAHEAD VIEW ===== */
+    function renderLookahead() {
+      const winStart = PROJECT.dataDate;                  // 2026-06-29 (Mon)
+      const winEnd = addDaysIso(winStart, 20);            // 21 days
+      document.getElementById("lookahead-window").textContent =
+        `${fmtShort(winStart)} – ${fmtShort(winEnd)}  ·  21 days`;
+      const host = document.getElementById("lookahead-grid");
+      host.innerHTML = "";
+
+      // Header row
+      const grid = document.createElement("div");
+      grid.className = "lh-grid";
+
+      const corner = document.createElement("div");
+      corner.className = "lh-cell header";
+      corner.textContent = "Activity";
+      grid.appendChild(corner);
+      for (let i = 0; i < 21; i++) {
+        const iso = addDaysIso(winStart, i);
+        const dow = parseDate(iso).getUTCDay();
+        const weekend = dow === 0 || dow === 6;
+        const cell = document.createElement("div");
+        cell.className = "lh-cell header" + (weekend ? " weekend" : "");
+        cell.innerHTML = `<div>${parseDate(iso).toLocaleDateString("en-US",{weekday:"narrow", timeZone:"UTC"})}</div><div style="font-size:9px">${parseDate(iso).getUTCDate()}</div>`;
+        grid.appendChild(cell);
+      }
+
+      // Activity rows — only those touching the window
+      ACTIVITIES.forEach(a => {
+        if (a.type === "group") return;
+        if (a.finish < winStart || a.start > winEnd) return;
+
+        const nameCell = document.createElement("div");
+        nameCell.className = "lh-cell";
+        nameCell.innerHTML = `
+          <div class="flex items-center gap-1">
+            ${a.type === "milestone" ? '<span class="text-slate-900">◆</span>' : ""}
+            <span class="${a.isCritical ? "text-red-600 font-semibold" : ""}">${a.name}</span>
+            ${a.hasWarning ? '<span class="text-amber-500">⚠</span>' : ""}
+          </div>
+          <div class="text-[10px] text-slate-400">${a.responsibleParty || ""}</div>`;
+        nameCell.style.cursor = "pointer";
+        nameCell.addEventListener("click", () => selectActivity(a.id));
+        grid.appendChild(nameCell);
+
+        for (let i = 0; i < 21; i++) {
+          const iso = addDaysIso(winStart, i);
+          const dow = parseDate(iso).getUTCDay();
+          const weekend = dow === 0 || dow === 6;
+          const active = a.start <= iso && a.finish >= iso;
+          const cell = document.createElement("div");
+          cell.className = "lh-cell" + (weekend ? " weekend" : "")
+            + (active ? " active" : "")
+            + (active && a.isCritical ? " critical" : "")
+            + (active && a.type === "milestone" ? " milestone" : "");
+          grid.appendChild(cell);
+        }
+      });
+
+      host.appendChild(grid);
+    }
+
+    /* ===== SIDE PANEL ===== */
+    function renderFeed() {
+      const host = document.getElementById("feed-entries");
+      host.innerHTML = "";
+      let entries = FEED.slice().reverse(); // newest first
+      if (state.feedFilter !== "all") entries = entries.filter(f => f.type === state.feedFilter);
+      if (state.feedScope === "activity") {
+        if (state.selectedActivityId) {
+          entries = entries.filter(f => f.activityId === state.selectedActivityId);
+        } else {
+          entries = [];
+        }
+      }
+      if (entries.length === 0) {
+        host.innerHTML = `<div class="p-4 text-xs text-slate-400 text-center">No entries match the filter.</div>`;
+        return;
+      }
+      entries.forEach(f => {
+        const a = f.activityId ? ACTIVITIES.find(x => x.id === f.activityId) : null;
+        const el = document.createElement("div");
+        el.className = "feed-entry " + f.type;
+        const initial = (f.author || f.actor || "?")[0];
+        const who = f.author || f.actor;
+        const visClass = f.visibility === "internal" ? "internal" : "shared";
+        const visText = f.visibility === "internal" ? "Internal only" : "Shared";
+        const body = f.type === "change"
+          ? `<span class="text-slate-700"><strong>${who}</strong> ${f.body}</span>`
+          : `<div class="text-slate-800">${f.body}</div>`;
+        el.innerHTML = `
+          <div class="meta">
+            <span class="avatar">${initial}</span>
+            <span class="font-medium text-slate-700">${who}</span>
+            ${f.type === "change" ? '<span class="chip change">Change</span>' : ""}
+            <span class="chip ${visClass}">${visText}</span>
+            <span class="ml-auto text-slate-400">${f.ts.slice(5, 10)} ${f.ts.slice(11)}</span>
+          </div>
+          ${body}
+          ${a ? `<div class="mt-1 text-[11px] text-slate-500">on <span class="underline cursor-pointer" data-activity="${a.id}">${a.name}</span></div>` : ""}
+        `;
+        el.querySelectorAll("[data-activity]").forEach(node => {
+          node.addEventListener("click", (e) => { e.stopPropagation(); selectActivity(node.dataset.activity); });
+        });
+        host.appendChild(el);
+      });
+    }
+
+    function renderSelectedActivityCard() {
+      const host = document.getElementById("selected-activity-card");
+      if (!state.selectedActivityId) { host.classList.add("hidden"); return; }
+      const a = ACTIVITIES.find(x => x.id === state.selectedActivityId);
+      if (!a) { host.classList.add("hidden"); return; }
+      host.classList.remove("hidden");
+      host.innerHTML = `
+        <div class="flex items-start gap-2">
+          <div class="flex-1">
+            <div class="text-xs text-sky-700 font-semibold">${a.id} · ${a.type.toUpperCase()}</div>
+            <div class="text-sm font-semibold text-slate-900">${a.name}</div>
+            <div class="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px] text-slate-600">
+              <div>Start: <span class="font-medium text-slate-800">${fmtShort(a.start)}</span></div>
+              <div>Finish: <span class="font-medium text-slate-800">${fmtShort(a.finish)}</span></div>
+              <div>Duration: <span class="font-medium text-slate-800">${a.duration}d</span></div>
+              <div>% Complete: <span class="font-medium text-slate-800">${a.percentComplete ?? 0}%</span></div>
+              <div>Float: <span class="font-medium ${a.totalFloat < 0 ? "text-red-600" : a.isCritical ? "text-red-600" : "text-slate-800"}">${a.totalFloat}d</span></div>
+              <div>${a.isCritical ? '<span class="text-red-600 font-semibold">CRITICAL</span>' : ""}</div>
+            </div>
+            ${a.responsibleParty ? `<div class="text-[11px] text-slate-500 mt-1">Responsible: <span class="text-slate-700">${a.responsibleParty}</span></div>` : ""}
+            ${a.hasWarning ? `<div class="mt-1 text-[11px] text-amber-700 bg-amber-100 rounded px-2 py-1">⚠ ${a.warningText}</div>` : ""}
+          </div>
+          <button id="clear-selection" class="text-slate-400 hover:text-slate-700">✕</button>
+        </div>
+      `;
+      document.getElementById("clear-selection").addEventListener("click", () => selectActivity(null));
+    }
+
+    /* ===== SELECT / VIEW / EDIT MODE ===== */
+    function selectActivity(id) {
+      state.selectedActivityId = id;
+      renderActivityTable();
+      renderGanttBars();
+      renderListView();
+      renderSelectedActivityCard();
+      renderFeed();
+    }
+
+    function setView(view) {
+      state.view = view;
+      document.querySelectorAll("#view-switcher .tab").forEach(t => {
+        t.classList.toggle("tab-active", t.dataset.view === view);
+      });
+      ["gantt","list","calendar","lookahead"].forEach(v => {
+        document.getElementById("view-" + v).classList.toggle("hidden", v !== view);
+      });
+      if (view === "calendar") renderCalendar();
+      if (view === "lookahead") renderLookahead();
+    }
+
+    function toggleCriticalOnly() {
+      state.criticalOnly = !state.criticalOnly;
+      document.getElementById("critical-toggle").classList.toggle("on", state.criticalOnly);
+      renderActivityTable();
+      renderGanttBars();
+    }
+
+    function toggleEditMode() {
+      state.editMode = !state.editMode;
+      document.body.classList.toggle("edit-mode", state.editMode);
+    }
+
+    /* ===== INIT ===== */
+    document.querySelectorAll("#view-switcher .tab").forEach(t => {
+      t.addEventListener("click", () => setView(t.dataset.view));
+    });
+    document.getElementById("critical-toggle").addEventListener("click", toggleCriticalOnly);
+    document.getElementById("edit-mode-btn").addEventListener("click", toggleEditMode);
+    document.getElementById("feed-filter").addEventListener("change", (e) => { state.feedFilter = e.target.value; renderFeed(); });
+    document.getElementById("feed-scope").addEventListener("change", (e) => { state.feedScope = e.target.value; renderFeed(); });
+    document.getElementById("cal-prev").addEventListener("click", () => {
+      state.calMonth--; if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
+      renderCalendar();
+    });
+    document.getElementById("cal-next").addEventListener("click", () => {
+      state.calMonth++; if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
+      renderCalendar();
+    });
+
+    renderActivityTable();
+    renderGanttHeader();
+    renderGanttBars();
+    renderListView();
+    renderFeed();
+
+    // Vertical scroll sync: when the activity table scrolls, scroll the gantt body the same amount, and vice versa.
+    const tbl = document.getElementById("activity-table");
+    const view = document.getElementById("view-area");
+    let syncing = false;
+    tbl.addEventListener("scroll", () => {
+      if (syncing) return;
+      syncing = true;
+      view.scrollTop = tbl.scrollTop;
+      syncing = false;
+    });
+    view.addEventListener("scroll", () => {
+      if (syncing) return;
+      syncing = true;
+      tbl.scrollTop = view.scrollTop;
+      syncing = false;
+    });
+  </script>
+</body>
+</html>
