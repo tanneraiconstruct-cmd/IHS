@@ -16,6 +16,7 @@ import { ListView } from "./List/ListView";
 import { LookaheadView } from "./Lookahead/LookaheadView";
 import { PresenceBar } from "./PresenceBar";
 import { BaselineControl } from "./BaselineControl";
+import { ImportControl } from "./ImportControl";
 import { SidePanel } from "./SidePanel/SidePanel";
 import { Toolbar } from "./Toolbar";
 import { Toasts } from "./Toasts";
@@ -82,6 +83,7 @@ export function ScheduleApp({ projectId, bootstrap: bootstrapProp }: Props) {
         canEdit={canEdit}
         right={
           <>
+            {canEdit && <ImportControl projectId={projectId} />}
             <BaselineControl projectId={projectId} baselines={bootstrap.baselines} />
             <PresenceBar currentUserId={currentUserId} />
           </>

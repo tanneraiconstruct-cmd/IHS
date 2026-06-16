@@ -1,0 +1,20 @@
+ERMHDR	19.12	2026-06-15	Project	admin	IHS	en	USD
+%T	PROJWBS
+%F	wbs_id	parent_wbs_id	wbs_name
+%R	1000		Sample Import
+%R	1001	1000	Sitework
+%R	1002	1000	Structure
+%T	TASK
+%F	task_id	wbs_id	task_name	task_type	target_drtn_hr_cnt
+%R	2001	1001	Mobilize	TT_Task	40
+%R	2002	1001	Clear & Grub	TT_Task	24
+%R	2003	1002	Pour Foundations	TT_Task	80
+%R	2004	1002	Erect Steel	TT_Task	120
+%R	2005	1002	Structure Complete	TT_Mile	0
+%T	TASKPRED
+%F	task_pred_id	task_id	pred_task_id	pred_type	lag_hr_cnt
+%R	3001	2002	2001	PR_FS	0
+%R	3002	2003	2002	PR_FS	8
+%R	3003	2004	2003	PR_FS	0
+%R	3004	2005	2004	PR_FS	0
+%E
