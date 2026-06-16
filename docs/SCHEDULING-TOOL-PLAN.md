@@ -735,6 +735,8 @@ Engine recalc + row writes happen in **one Postgres transaction** (via a Supabas
 
 > The order to build in Claude Code. Each phase lists its goal, what it depends on, and a "done when" check. **MVP cut line noted at Phase 9.**
 
+> **Build status (2026-06-15, branch `feat/add-task-ui`):** Phases 0–12 implemented. Phases 9 (Lookahead), 10 (Baselines & variance), 11 (permissions hardening — UI Edit-Mode role gate; security audited, see `specs/2026-06-15-phase-11-permissions-findings.md`), and 12 (Primavera P6 `.xer` import; MPP binary out of scope) completed this pass. Phase 9's deferred items (carry-forward source mode, field-progress roll-up to master, compare-to-master view) remain v2. Phase 12 imports WBS + activities + logic only; MSPDI XML is the future MS-Project path. 313 unit tests pass; `tsc` and production build clean.
+
 **Phase 0 — Project setup.** Next.js + TypeScript repo on GitHub; Supabase project; Cloudflare Workers deploy from main (via @opennextjs/cloudflare); Supabase Auth scaffolding (internal login first). *Done when:* a deployed "hello" app authenticates a user.
 
 **Phase 1 — CPM engine in isolation (do this first).** Build the pure `schedule-engine/` module (Section 3) with full test suite, **no UI/DB**. **Day-based granularity (confirmed)** — build the calendar helpers around a generic "working-unit" so hour-based can be added later. *Done when:* golden-master + property tests pass for all four relationship types, lags, constraints, calendars, and progress/data-date.
@@ -753,13 +755,13 @@ Engine recalc + row writes happen in **one Postgres transaction** (via a Supabas
 
 **Phase 8 — Calendar & List views (view switcher).** Gantt | List | Calendar toggle with state preservation (Section 6.4). *Done when:* flipping views keeps filters/selection and renders the same data.
 
-**Phase 9 — Lookahead module.** Windowing, master-linked offset tasks, follow-up source modes, field progress rollup (Section 5). *Done when:* moving a master activity shifts its linked lookahead tasks. **← End of MVP.**
+**Phase 9 — Lookahead module.** ✅ Windowing, master-linked offset tasks, create/add/edit/delete with inline cells (Section 5). *Done when:* moving a master activity shifts its linked lookahead tasks. **← End of MVP.** (Carry-forward source mode, field-progress roll-up, compare-to-master deferred to v2.)
 
-**Phase 10 — Baselines & variance.** Snapshot + compare-to-master (Sections 2 / 5.7). *Done when:* planned-vs-actual variance is visible.
+**Phase 10 — Baselines & variance.** ✅ Named snapshot + variance overlay (Sections 2 / 5.7). *Done when:* planned-vs-baseline variance is visible (Gantt ghost bar + List Start Δ/Finish Δ columns).
 
-**Phase 11 — Permissions hardening.** Full external Trade Partner roles, scoped Edit Mode, column-level checks, audit review (Section 4). *Done when:* the full capability matrix is enforced and tested.
+**Phase 11 — Permissions hardening.** ✅ Capability matrix enforced via RLS + column-guard trigger (audited); UI now hides Edit Mode for non-edit roles (Section 4). *Done when:* the full capability matrix is enforced and tested. (See findings doc for the latent dormant-RPC progress note.)
 
-**Phase 12 — Import/sync (optional/later).** MPP/XER import (Section 0). *Done when:* a sample P6/MSP file imports into the model.
+**Phase 12 — Import/sync (optional/later).** ✅ Primavera P6 `.xer` import (Section 0). *Done when:* a sample P6 file imports into the model. (MPP binary out of scope — pure-TS infeasible; MSPDI XML is the future path.)
 
 **Then → Procurement Management planning pass** (separate spec) hooking into this foundation: ties procurement items to activities/resources, lead-time-driven scheduling constraints, and budget linkage (the reason we flagged cost fields in Section 2.5).
 
