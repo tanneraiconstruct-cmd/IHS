@@ -20,9 +20,10 @@ interface ToolbarProps {
   projectName: string;
   problems: Problem[];
   right?: ReactNode;
+  canEdit?: boolean;
 }
 
-export function Toolbar({ projectName, problems, right }: ToolbarProps) {
+export function Toolbar({ projectName, problems, right, canEdit = true }: ToolbarProps) {
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
   const mode = useUiStore((s) => s.mode);
@@ -77,18 +78,20 @@ export function Toolbar({ projectName, problems, right }: ToolbarProps) {
           Critical path
         </button>
         <ProblemsBadge problems={problems} />
-        <button
-          onClick={mode === "edit" ? exitEditMode : enterEditMode}
-          className={clsx(
-            "flex items-center gap-1 rounded px-2 py-1 text-xs",
-            mode === "edit"
-              ? "bg-amber-500 text-white"
-              : "border border-slate-200 text-slate-600 hover:bg-slate-50",
-          )}
-        >
-          <Edit3 size={14} />
-          {mode === "edit" ? "Exit edit" : "Edit mode"}
-        </button>
+        {canEdit && (
+          <button
+            onClick={mode === "edit" ? exitEditMode : enterEditMode}
+            className={clsx(
+              "flex items-center gap-1 rounded px-2 py-1 text-xs",
+              mode === "edit"
+                ? "bg-amber-500 text-white"
+                : "border border-slate-200 text-slate-600 hover:bg-slate-50",
+            )}
+          >
+            <Edit3 size={14} />
+            {mode === "edit" ? "Exit edit" : "Edit mode"}
+          </button>
+        )}
         <button
           onClick={logout}
           className="rounded border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"

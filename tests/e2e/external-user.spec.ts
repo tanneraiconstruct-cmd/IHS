@@ -8,12 +8,9 @@ test("external trade-partner viewer cannot see edit controls or internal comment
 
   await expect(page.getByText("Riverside Office Build")).toBeVisible({ timeout: 10_000 });
 
-  // Edit-mode button: external viewers should not see it, OR it should be
-  // disabled. Current Phase 4 cut renders it; once role-gating lands in
-  // Phase 11 this assertion flips to .toBeHidden(). For Phase 4 we assert
-  // attempting to enter edit mode does not unlock any edit affordances —
-  // a write attempt by the viewer is RLS-blocked.
-  // (For now we simply verify the page rendered; tighten in Phase 11.)
+  // Phase 11: role-gating hides the Edit Mode button for trade-partner viewers
+  // (defense layer 1). RLS + the column-guard trigger remain authoritative.
+  await expect(page.getByRole("button", { name: /Edit mode/ })).toHaveCount(0);
 
   // No internal-visibility comments appear in the feed.
   // Selector narrowed to <li> descendants so the composer's "internal"

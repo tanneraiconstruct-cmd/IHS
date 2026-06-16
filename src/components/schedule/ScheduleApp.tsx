@@ -7,6 +7,7 @@ import type { BootstrapData } from "@/lib/schedule/types";
 import { useProjectChannel } from "@/lib/realtime/use-project-channel";
 import { runRecalc } from "@/lib/state/recalc";
 import { useUiStore } from "@/lib/state/ui-store";
+import { useCanEdit } from "@/lib/state/use-can-edit";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { ActivityTable } from "./ActivityTable/ActivityTable";
 import { GanttChart } from "./Gantt/GanttChart";
@@ -53,6 +54,7 @@ export function ScheduleApp({ projectId, bootstrap: bootstrapProp }: Props) {
 
   const view = useUiStore((s) => s.view);
   const mode = useUiStore((s) => s.mode);
+  const canEdit = useCanEdit(projectId);
 
   const dateAnchor = useUiStore((s) => s.dateAnchor);
   const setDateAnchor = useUiStore((s) => s.setDateAnchor);
@@ -77,6 +79,7 @@ export function ScheduleApp({ projectId, bootstrap: bootstrapProp }: Props) {
       <Toolbar
         projectName={bootstrap.project.name}
         problems={indexed.problems}
+        canEdit={canEdit}
         right={
           <>
             <BaselineControl projectId={projectId} baselines={bootstrap.baselines} />
