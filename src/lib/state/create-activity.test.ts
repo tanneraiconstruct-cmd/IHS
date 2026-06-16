@@ -22,7 +22,7 @@ function makeBootstrap(overrides: Partial<BootstrapData> = {}): BootstrapData {
     ],
     activities: [],
     dependencies: [],
-    constraints: [], comments: [], history: [], lookaheads: [], lookaheadTasks: [], users: {},
+    constraints: [], comments: [], history: [], lookaheads: [], lookaheadTasks: [], baselines: [], baselineActivities: [], users: {},
     ...overrides,
   };
 }

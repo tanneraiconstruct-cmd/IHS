@@ -30,7 +30,7 @@ function makeBootstrap(): BootstrapData {
       },
     ],
     dependencies: [],
-    constraints: [], comments: [], history: [], lookaheads: [], lookaheadTasks: [], users: {},
+    constraints: [], comments: [], history: [], lookaheads: [], lookaheadTasks: [], baselines: [], baselineActivities: [], users: {},
   };
 }
 

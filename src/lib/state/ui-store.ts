@@ -20,6 +20,7 @@ interface UiState {
   filters: Filters;
   visibilityFilter: VisibilityFilter;
   dateAnchor: string;
+  baselineId: string | null;
 }
 
 interface UiActions {
@@ -31,6 +32,7 @@ interface UiActions {
   setFilter: <K extends keyof Filters>(key: K, value: Filters[K]) => void;
   setVisibilityFilter: (v: VisibilityFilter) => void;
   setDateAnchor: (iso: string) => void;
+  setBaselineId: (id: string | null) => void;
 }
 
 const initialState: UiState = {
@@ -42,6 +44,7 @@ const initialState: UiState = {
   filters: { criticalOnly: false, trade: null, responsibleCompanyId: null },
   visibilityFilter: "all",
   dateAnchor: "",
+  baselineId: null,
 };
 
 export const useUiStore = create<UiState & UiActions>((set) => ({
@@ -56,6 +59,7 @@ export const useUiStore = create<UiState & UiActions>((set) => ({
     set((s) => ({ filters: { ...s.filters, [key]: value } })),
   setVisibilityFilter: (v) => set({ visibilityFilter: v }),
   setDateAnchor: (iso) => set({ dateAnchor: iso }),
+  setBaselineId: (id) => set({ baselineId: id }),
 }));
 
 // Expose the initial state for test resets.

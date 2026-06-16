@@ -127,6 +127,25 @@ export interface DbLookaheadTask {
   deleted_at: string | null;
 }
 
+export interface DbBaseline {
+  id: string;
+  project_id: string;
+  name: string;
+  created_by: string;
+  created_at: string;
+}
+
+export interface DbBaselineActivity {
+  id: string;
+  baseline_id: string;
+  activity_id: string;
+  name: string;
+  planned_start: string | null;
+  planned_finish: string | null;
+  original_duration: number;
+  percent_complete: number;
+}
+
 export interface DbProject {
   id: string;
   name: string;
@@ -157,6 +176,8 @@ export interface BootstrapData {
   history: DbActivityHistory[];
   lookaheads: DbLookahead[];
   lookaheadTasks: DbLookaheadTask[];
+  baselines: DbBaseline[];
+  baselineActivities: DbBaselineActivity[];
   users: Record<string, UserLookupEntry>;
 }
 

@@ -4,6 +4,7 @@ import { clsx } from "clsx";
 import { useMemo, useState } from "react";
 import type { BootstrapData, IndexedResult } from "@/lib/schedule/types";
 import { useUiStore } from "@/lib/state/ui-store";
+import { computeVariance } from "@/lib/state/variance";
 
 type SortKey = "name" | "plannedStart" | "plannedFinish" | "totalFloat";
 
@@ -18,6 +19,13 @@ export function ListView({ bootstrap, indexed }: Props) {
   const selectedId = useUiStore((s) => s.selectedActivityId);
   const select = useUiStore((s) => s.select);
   const criticalOnly = useUiStore((s) => s.filters.criticalOnly);
+  const baselineId = useUiStore((s) => s.baselineId);
+
+  const variance = useMemo(() => {
+    if (!baselineId) return null;
+    const rows = bootstrap.baselineActivities.filter((b) => b.baseline_id === baselineId);
+    return computeVariance(indexed, rows);
+  }, [baselineId, bootstrap.baselineActivities, indexed]);
 
   const rows = useMemo(() => {
     const alive = bootstrap.activities.filter((a) => a.deleted_at === null);
@@ -66,6 +74,8 @@ export function ListView({ bootstrap, indexed }: Props) {
             <th className="w-20 px-2 py-1.5 text-left">Dur</th>
             <th className="w-20 px-2 py-1.5 text-left">% Comp</th>
             <th className="w-20 px-2 py-1.5 text-left">{header("totalFloat", "TF")}</th>
+            {variance && <th className="w-20 px-2 py-1.5 text-left">Start Δ</th>}
+            {variance && <th className="w-20 px-2 py-1.5 text-left">Finish Δ</th>}
           </tr>
         </thead>
         <tbody>
@@ -87,11 +97,25 @@ export function ListView({ bootstrap, indexed }: Props) {
                 <td className="px-2 py-1.5">{a.original_duration}d</td>
                 <td className="px-2 py-1.5">{Math.round(a.percent_complete)}%</td>
                 <td className="px-2 py-1.5">{r?.totalFloat ?? "—"}</td>
+                {variance && <VarianceCell days={variance.get(a.id)?.isNew ? null : variance.get(a.id)?.startVarianceDays ?? null} />}
+                {variance && <VarianceCell days={variance.get(a.id)?.isNew ? null : variance.get(a.id)?.finishVarianceDays ?? null} />}
               </tr>
             );
           })}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function VarianceCell({ days }: { days: number | null }) {
+  if (days === null) {
+    return <td className="px-2 py-1.5 text-slate-400">—</td>;
+  }
+  const label = days > 0 ? `+${days}d` : `${days}d`;
+  return (
+    <td className={clsx("px-2 py-1.5 font-medium", days > 0 ? "text-red-600" : "text-emerald-600")}>
+      {label}
+    </td>
   );
 }

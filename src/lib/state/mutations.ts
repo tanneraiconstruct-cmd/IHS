@@ -4,9 +4,10 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { markInflight } from "@/lib/realtime/echo-set";
 import type {
   BootstrapData, DbActivity, DbActivityConstraint, DbActivityHistory, DbDependency,
-  DbLookahead, DbLookaheadTask,
+  DbLookahead, DbLookaheadTask, DbBaseline, DbBaselineActivity,
 } from "@/lib/schedule/types";
 import { runRecalc } from "./recalc";
+import { buildBaselineActivityRows } from "./baseline-snapshot";
 import { buildNewActivity } from "./create-activity";
 import { applyOptimisticConstraint } from "./constraint-helpers";
 import { useUiStore } from "./ui-store";
@@ -1109,6 +1110,72 @@ export function useDeleteLookaheadTask(projectId: string) {
         qc.setQueryData(["schedule", projectId], data);
         toast.error(`Couldn't delete: ${error.message}`);
       }
+    },
+  });
+}
+
+const BASELINE_SELECT = "id, project_id, name, created_by, created_at";
+const BASELINE_ACTIVITY_SELECT =
+  "id, baseline_id, activity_id, name, planned_start, planned_finish, " +
+  "original_duration, percent_complete";
+
+export function useCreateBaseline(projectId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: ["createBaseline", projectId],
+    mutationFn: async (vars: { name: string }): Promise<{ baselineId: string; activityCount: number }> => {
+      const sb = createSupabaseBrowserClient();
+      const data = qc.getQueryData<BootstrapData>(["schedule", projectId]);
+      if (!data) throw new Error("No schedule cache");
+
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) throw new Error("No user");
+
+      // 1. Insert the baseline header.
+      const { data: baselineRow, error: insertErr } = await sb
+        .from("baselines")
+        .insert({ project_id: projectId, name: vars.name, created_by: user.id })
+        .select(BASELINE_SELECT)
+        .single();
+
+      if (insertErr || !baselineRow) {
+        toast.error(`Couldn't save baseline: ${insertErr?.message ?? "unknown"}`);
+        throw new Error(insertErr?.message ?? "Insert failed");
+      }
+
+      const newBaseline = baselineRow as unknown as DbBaseline;
+      qc.setQueryData(["schedule", projectId], (prev: BootstrapData | undefined) => {
+        if (!prev) return prev;
+        return { ...prev, baselines: [...prev.baselines, newBaseline] };
+      });
+
+      // 2. Snapshot every alive task/milestone at its current engine-computed dates.
+      const indexed = runRecalc(data);
+      const rows = buildBaselineActivityRows(newBaseline.id, data, indexed);
+
+      if (rows.length === 0) {
+        return { baselineId: newBaseline.id, activityCount: 0 };
+      }
+
+      const { data: snapRows, error: snapErr } = await sb
+        .from("baseline_activities")
+        .insert(rows)
+        .select(BASELINE_ACTIVITY_SELECT);
+
+      if (snapErr) {
+        // Roll back the header so we don't leave an empty baseline behind.
+        qc.setQueryData(["schedule", projectId], data);
+        toast.error(`Couldn't snapshot activities: ${snapErr.message}`);
+        throw new Error(snapErr.message);
+      }
+
+      const newRows = (snapRows ?? []) as unknown as DbBaselineActivity[];
+      qc.setQueryData(["schedule", projectId], (prev: BootstrapData | undefined) => {
+        if (!prev) return prev;
+        return { ...prev, baselineActivities: [...prev.baselineActivities, ...newRows] };
+      });
+
+      return { baselineId: newBaseline.id, activityCount: newRows.length };
     },
   });
 }

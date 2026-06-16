@@ -30,7 +30,7 @@ function makeBootstrap(): BootstrapData {
     calendars: [], calendarExceptions: [], wbsNodes: [], activities: [],
     dependencies: [], constraints: [],
     comments: [sampleComment],
-    history: [], lookaheads: [], lookaheadTasks: [], users: {},
+    history: [], lookaheads: [], lookaheadTasks: [], baselines: [], baselineActivities: [], users: {},
   } as unknown as BootstrapData;
 }
 

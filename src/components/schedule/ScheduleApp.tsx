@@ -14,6 +14,7 @@ import { CalendarView, monthStartIso } from "./Calendar/CalendarView";
 import { ListView } from "./List/ListView";
 import { LookaheadView } from "./Lookahead/LookaheadView";
 import { PresenceBar } from "./PresenceBar";
+import { BaselineControl } from "./BaselineControl";
 import { SidePanel } from "./SidePanel/SidePanel";
 import { Toolbar } from "./Toolbar";
 import { Toasts } from "./Toasts";
@@ -76,7 +77,12 @@ export function ScheduleApp({ projectId, bootstrap: bootstrapProp }: Props) {
       <Toolbar
         projectName={bootstrap.project.name}
         problems={indexed.problems}
-        right={<PresenceBar currentUserId={currentUserId} />}
+        right={
+          <>
+            <BaselineControl projectId={projectId} baselines={bootstrap.baselines} />
+            <PresenceBar currentUserId={currentUserId} />
+          </>
+        }
       />
       <EditModeBanner projectId={projectId} />
       <div className="flex flex-1 overflow-hidden">

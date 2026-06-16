@@ -34,6 +34,8 @@ function makeData(over: Partial<BootstrapData> = {}): BootstrapData {
     comments: [], history: [],
     lookaheads: [lookahead()],
     lookaheadTasks: [task()],
+    baselines: [],
+    baselineActivities: [],
     users: {},
     ...over,
   };

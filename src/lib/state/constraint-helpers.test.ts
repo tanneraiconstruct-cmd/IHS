@@ -13,7 +13,7 @@ function makeData(constraints: DbActivityConstraint[] = []): BootstrapData {
     },
     calendars: [], calendarExceptions: [], wbsNodes: [], activities: [],
     dependencies: [], constraints, comments: [], history: [],
-    lookaheads: [], lookaheadTasks: [], users: {},
+    lookaheads: [], lookaheadTasks: [], baselines: [], baselineActivities: [], users: {},
   };
 }
 
