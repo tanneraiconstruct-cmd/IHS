@@ -8,6 +8,9 @@ interface AddJobDialogProps {
   onClose: () => void;
 }
 
+const FIELD_CLASS =
+  "w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500";
+
 export function AddJobDialog({ onAdd, onClose }: AddJobDialogProps) {
   const [name, setName] = useState("");
   const [client, setClient] = useState("");
@@ -21,15 +24,15 @@ export function AddJobDialog({ onAdd, onClose }: AddJobDialogProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm space-y-4 rounded-lg bg-white p-6 shadow-xl"
+        className="w-full max-w-sm space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
       >
-        <h2 className="text-lg font-semibold text-gray-900">Add Job</h2>
+        <h2 className="text-base font-semibold text-slate-900">Add Job</h2>
 
         <div className="space-y-1">
-          <label htmlFor="job-name" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="job-name" className="block text-xs font-medium text-slate-600">
             Name
           </label>
           <input
@@ -37,24 +40,24 @@ export function AddJobDialog({ onAdd, onClose }: AddJobDialogProps) {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={FIELD_CLASS}
           />
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="job-client" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="job-client" className="block text-xs font-medium text-slate-600">
             Client
           </label>
           <input
             id="job-client"
             value={client}
             onChange={(e) => setClient(e.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={FIELD_CLASS}
           />
         </div>
 
         <div className="space-y-1">
-          <label htmlFor="job-start" className="block text-sm font-medium text-gray-700">
+          <label htmlFor="job-start" className="block text-xs font-medium text-slate-600">
             Start date
           </label>
           <input
@@ -62,7 +65,7 @@ export function AddJobDialog({ onAdd, onClose }: AddJobDialogProps) {
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
+            className={FIELD_CLASS}
           />
         </div>
 
@@ -70,13 +73,13 @@ export function AddJobDialog({ onAdd, onClose }: AddJobDialogProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+            className="rounded-md px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            className="rounded-md bg-sky-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-sky-700"
           >
             Add Job
           </button>

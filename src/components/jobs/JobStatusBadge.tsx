@@ -10,11 +10,11 @@ const LABELS: Record<JobStatus, string> = {
 };
 
 const STYLES: Record<JobStatus, string> = {
-  planning: "bg-blue-100 text-blue-800",
-  active: "bg-green-100 text-green-800",
-  on_hold: "bg-amber-100 text-amber-800",
-  complete: "bg-gray-200 text-gray-700",
-  archived: "bg-gray-200 text-gray-500",
+  planning: "bg-sky-100 text-sky-700",
+  active: "bg-emerald-100 text-emerald-700",
+  on_hold: "bg-amber-100 text-amber-700",
+  complete: "bg-slate-200 text-slate-600",
+  archived: "bg-slate-100 text-slate-500",
 };
 
 export function JobStatusBadge({ status }: { status: JobStatus }) {

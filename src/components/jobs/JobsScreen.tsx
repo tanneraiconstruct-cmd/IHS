@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { clsx } from "clsx";
 import { Plus } from "lucide-react";
 import {
   addJob,
@@ -12,6 +13,11 @@ import {
 } from "@/lib/jobs/store";
 import { JobsList } from "./JobsList";
 import { AddJobDialog } from "./AddJobDialog";
+
+const FILTERS = [
+  { key: true, label: "Open" },
+  { key: false, label: "All" },
+] as const;
 
 export function JobsScreen() {
   const jobs = useSyncExternalStore(
@@ -29,28 +35,39 @@ export function JobsScreen() {
   const visible = openOnly ? jobs.filter(isOpen) : jobs;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-gray-900">Jobs</h1>
+    <main className="min-h-screen bg-slate-50">
+      <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2">
+        <div className="text-sm font-semibold text-slate-900">Jobs</div>
         <button
           onClick={() => setDialogOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          className="flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-sky-700"
         >
-          <Plus className="h-4 w-4" />
+          <Plus size={14} />
           Add Job
         </button>
+      </header>
+
+      <div className="mx-auto max-w-3xl px-4 py-6">
+        <nav className="mb-3 inline-flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+          {FILTERS.map(({ key, label }) => (
+            <button
+              key={String(key)}
+              onClick={() => setOpenOnly(key)}
+              className={clsx(
+                "rounded-md px-3 py-1 transition",
+                openOnly === key
+                  ? "bg-white text-sky-700 shadow-sm"
+                  : "text-slate-500 hover:text-slate-800",
+              )}
+              aria-pressed={openOnly === key}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        <JobsList jobs={visible} />
       </div>
-
-      <label className="mb-3 flex items-center gap-2 text-sm text-gray-600">
-        <input
-          type="checkbox"
-          checked={openOnly}
-          onChange={(e) => setOpenOnly(e.target.checked)}
-        />
-        Open jobs only
-      </label>
-
-      <JobsList jobs={visible} />
 
       {dialogOpen && (
         <AddJobDialog onAdd={handleAdd} onClose={() => setDialogOpen(false)} />
