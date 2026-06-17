@@ -5,6 +5,8 @@ import type {
   DbActivity,
   DbActivityConstraint,
   DbActivityHistory,
+  DbBaseline,
+  DbBaselineActivity,
   DbCalendar,
   DbCalendarException,
   DbComment,
@@ -56,6 +58,7 @@ export async function fetchBootstrap(
     historyRes,
     lookaheadsRes,
     lookaheadTasksRes,
+    baselinesRes,
     usersRes,
   ] = await Promise.all([
     supabase
@@ -109,6 +112,11 @@ export async function fetchBootstrap(
       .select(
         "id, lookahead_id, master_activity_id, name, offset_start, offset_finish, start_date, finish_date, crew, responsible_company_id, status, percent_complete, constraints_cleared, readiness_notes, deleted_at",
       ),
+    supabase
+      .from("baselines")
+      .select("id, project_id, name, created_by, created_at")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: true }),
     supabase.from("users").select("id, company_id, full_name"),
   ]);
 
@@ -123,12 +131,25 @@ export async function fetchBootstrap(
     historyRes,
     lookaheadsRes,
     lookaheadTasksRes,
+    baselinesRes,
     usersRes,
   ]) {
     if (r.error) throw r.error;
   }
 
   if (!projectRes.data) throw new Error("Project not found");
+
+  const baselines = (baselinesRes.data ?? []) as unknown as DbBaseline[];
+  const baselineIds = baselines.map((b) => b.id);
+  const baselineActivitiesRes = baselineIds.length
+    ? await supabase
+        .from("baseline_activities")
+        .select(
+          "id, baseline_id, activity_id, name, planned_start, planned_finish, original_duration, percent_complete",
+        )
+        .in("baseline_id", baselineIds)
+    : { data: [], error: null };
+  if (baselineActivitiesRes.error) throw baselineActivitiesRes.error;
 
   const calendars = (calendarsRes.data ?? []) as unknown as DbCalendar[];
   const calendarIds = calendars.map((c) => c.id);
@@ -152,6 +173,8 @@ export async function fetchBootstrap(
     history: (historyRes.data ?? []) as unknown as DbActivityHistory[],
     lookaheads: (lookaheadsRes.data ?? []) as unknown as DbLookahead[],
     lookaheadTasks: (lookaheadTasksRes.data ?? []) as unknown as DbLookaheadTask[],
+    baselines,
+    baselineActivities: (baselineActivitiesRes.data ?? []) as unknown as DbBaselineActivity[],
     users: buildUserLookup((usersRes.data ?? []) as unknown as UserRow[]),
   };
 }

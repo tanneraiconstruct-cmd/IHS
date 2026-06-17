@@ -54,6 +54,8 @@ function makeBootstrap(overrides: Partial<BootstrapData> = {}): BootstrapData {
     history: [],
     lookaheads: [],
     lookaheadTasks: [],
+    baselines: [],
+    baselineActivities: [],
     users: {},
     ...overrides,
   };

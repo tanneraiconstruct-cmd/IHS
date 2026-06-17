@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from "react";
 import type { BootstrapData, IndexedResult } from "@/lib/schedule/types";
-import { buildWbsTree, flattenTree } from "./utils";
+import { buildWbsTree, flattenForRender } from "./utils";
 import { WbsRow } from "./WbsRow";
+import { AddTaskRow } from "./AddTaskRow";
+import { useUiStore } from "@/lib/state/ui-store";
 
 interface Props {
   bootstrap: BootstrapData;
@@ -38,20 +40,39 @@ export function ActivityTable({ bootstrap, indexed, projectId }: Props) {
     });
   }
 
-  const flat = flattenTree(tree, expanded);
+  const editMode = useUiStore((s) => s.mode) === "edit";
+  const flat = useMemo(
+    () => flattenForRender(tree, expanded, editMode),
+    [tree, expanded, editMode],
+  );
+
+  const constraintsByActivity = useMemo(
+    () => new Map(bootstrap.constraints.map((c) => [c.activity_id, c])),
+    [bootstrap.constraints],
+  );
 
   return (
     <div className="h-full overflow-y-auto">
-      {flat.map((row) => (
-        <WbsRow
-          key={`${row.kind}-${row.id}`}
-          row={row}
-          expanded={expanded}
-          onToggle={toggle}
-          indexed={indexed}
-          projectId={projectId}
-        />
-      ))}
+      {flat.map((row) =>
+        row.kind === "add" ? (
+          <AddTaskRow
+            key={row.id}
+            wbsNodeId={row.wbsNodeId}
+            depth={row.depth}
+            projectId={projectId}
+          />
+        ) : (
+          <WbsRow
+            key={`${row.kind}-${row.id}`}
+            row={row}
+            expanded={expanded}
+            onToggle={toggle}
+            indexed={indexed}
+            projectId={projectId}
+            constraint={row.kind === "activity" ? constraintsByActivity.get(row.id) : undefined}
+          />
+        ),
+      )}
     </div>
   );
 }

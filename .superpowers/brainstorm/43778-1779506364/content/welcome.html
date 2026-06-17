@@ -1,0 +1,26 @@
+<h2>Phase 4 — UI Mockup Brainstorm</h2>
+<p class="subtitle">Single-file HTML + Tailwind mockup of the IHS Scheduling Tool, before the Next.js build.</p>
+
+<div class="section">
+  <p>We'll work through a few questions to lock down:</p>
+  <ul>
+    <li><strong>Scope</strong> — which views appear in the mockup (Gantt only, or all of Gantt / List / Calendar / Lookahead)</li>
+    <li><strong>Aesthetic</strong> — Procore-neutral vs. custom IHS branding</li>
+    <li><strong>Interaction depth</strong> — pure static, light clickable, or "feels real"</li>
+    <li><strong>Sample data</strong> — what schedule are we showing?</li>
+    <li><strong>Side panel + Edit Mode</strong> — in scope for the mockup?</li>
+  </ul>
+  <p class="subtitle">Conceptual questions land in the terminal; layout / aesthetic choices show up here as mockup comparisons.</p>
+</div>
+
+<div class="mockup">
+  <div class="mockup-header">Target screen anatomy (from Section 6.1 of the plan)</div>
+  <div class="mockup-body">
+    <div class="mock-nav">Toolbar: [Gantt|List|Calendar] · Lookahead · ⏲ Today · 🔍± · ⛓ Critical · Filters · Baseline · ✎ Edit</div>
+    <div style="display:flex; gap: 8px; margin-top: 8px;">
+      <div class="mock-sidebar" style="flex: 0 0 280px;">Activity Table<br>(WBS tree, columns)</div>
+      <div class="mock-content" style="flex: 1;">Gantt Timeline (bars, links, critical=red, milestones=◆)</div>
+      <div class="mock-sidebar" style="flex: 0 0 240px;">Side Panel<br>(Comment + Change feed)</div>
+    </div>
+  </div>
+</div>

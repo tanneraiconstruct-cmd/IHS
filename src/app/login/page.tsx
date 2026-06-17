@@ -11,6 +11,12 @@ function sanitizeNext(raw: string | null): string {
   return raw;
 }
 
+const DEV_USERS = [
+  { label: "Scheduler (IHS)", email: "scheduler@ihs.test", password: "password123" },
+  { label: "Trade Editor", email: "tp-editor@trade.test", password: "password123" },
+  { label: "Trade Viewer", email: "tp-viewer@trade.test", password: "password123" },
+];
+
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -21,12 +27,11 @@ function LoginForm() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function signIn(creds: { email: string; password: string }) {
     setError(null);
     setSubmitting(true);
     const sb = createSupabaseBrowserClient();
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    const { error } = await sb.auth.signInWithPassword(creds);
     setSubmitting(false);
     if (error) {
       setError(error.message);
@@ -34,6 +39,11 @@ function LoginForm() {
     }
     router.push(next);
     router.refresh();
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await signIn({ email, password });
   }
 
   return (
@@ -80,6 +90,25 @@ function LoginForm() {
         >
           {submitting ? "Signing in…" : "Sign in"}
         </button>
+
+        {process.env.NODE_ENV !== "production" && (
+          <div className="mt-5 border-t border-slate-200 pt-4">
+            <p className="mb-2 text-xs font-medium text-slate-500">Dev quick sign-in</p>
+            <div className="flex flex-col gap-1.5">
+              {DEV_USERS.map((u) => (
+                <button
+                  key={u.email}
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => signIn({ email: u.email, password: u.password })}
+                  className="w-full rounded border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  {u.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </form>
     </div>
   );

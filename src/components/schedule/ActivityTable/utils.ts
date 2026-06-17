@@ -77,3 +77,37 @@ export function flattenTree(tree: TreeRow[], expanded: Set<string>): TreeRow[] {
   walk(tree);
   return out;
 }
+
+export interface AddRow {
+  kind: "add";
+  id: string;
+  depth: number;
+  wbsNodeId: string;
+}
+
+export type RenderRow = TreeRow | AddRow;
+
+/**
+ * Flatten the tree for rendering, emitting an "add" marker after each expanded
+ * group's children when editMode is true. The original flattenTree is unchanged.
+ */
+export function flattenForRender(
+  tree: TreeRow[],
+  expanded: Set<string>,
+  editMode: boolean,
+): RenderRow[] {
+  const out: RenderRow[] = [];
+  function walk(rows: TreeRow[]) {
+    for (const r of rows) {
+      out.push(r);
+      if (r.kind === "group" && expanded.has(r.id)) {
+        walk(r.children);
+        if (editMode) {
+          out.push({ kind: "add", id: `add-${r.id}`, depth: r.depth + 1, wbsNodeId: r.id });
+        }
+      }
+    }
+  }
+  walk(tree);
+  return out;
+}

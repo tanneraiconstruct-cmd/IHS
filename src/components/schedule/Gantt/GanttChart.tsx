@@ -1,10 +1,10 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import type { BootstrapData, IndexedResult } from "@/lib/schedule/types";
+import type { BootstrapData, IndexedResult, DbBaselineActivity } from "@/lib/schedule/types";
 import { useInsertDependency } from "@/lib/state/mutations";
 import { useUiStore } from "@/lib/state/ui-store";
-import { DAY_W, ROW_H, barRect, dependencyPath, isoDiffDays } from "./layout";
+import { BAR_H, BAR_TOP_OFFSET, DAY_W, ROW_H, barRect, dependencyPath, isoDiffDays } from "./layout";
 import { GanttGrid } from "./GanttGrid";
 import { GanttHeader } from "./GanttHeader";
 import { GanttBar } from "./GanttBar";
@@ -26,6 +26,7 @@ interface DragDep {
 export function GanttChart({ bootstrap, indexed, projectId }: Props) {
   const mode = useUiStore((s) => s.mode);
   const criticalOnly = useUiStore((s) => s.filters.criticalOnly);
+  const baselineId = useUiStore((s) => s.baselineId);
   const insertDep = useInsertDependency(projectId);
   const projectStart = bootstrap.project.project_start;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -44,6 +45,17 @@ export function GanttChart({ bootstrap, indexed, projectId }: Props) {
       ? sorted.filter((a) => indexed.byActivity.get(a.id)?.isCritical)
       : sorted;
   }, [bootstrap.activities, indexed, criticalOnly]);
+
+  const baselineByActivity = useMemo(() => {
+    if (!baselineId) return null;
+    const m = new Map<string, DbBaselineActivity>();
+    for (const ba of bootstrap.baselineActivities) {
+      if (ba.baseline_id === baselineId && ba.planned_start && ba.planned_finish) {
+        m.set(ba.activity_id, ba);
+      }
+    }
+    return m;
+  }, [baselineId, bootstrap.baselineActivities]);
 
   const totalDays = useMemo(() => {
     let max = 1;
@@ -153,8 +165,29 @@ export function GanttChart({ bootstrap, indexed, projectId }: Props) {
           {rows.map((a, i) => {
             const r = indexed.byActivity.get(a.id);
             if (!r) return null;
+            const baseRow = baselineByActivity?.get(a.id);
+            const baseRect = baseRow
+              ? barRect({
+                  projectStart,
+                  plannedStart: baseRow.planned_start!,
+                  plannedFinish: baseRow.planned_finish!,
+                  rowIndex: i,
+                })
+              : null;
             return (
               <div key={a.id} data-activity-id={a.id} className="absolute inset-x-0" style={{ top: 0, left: 0 }}>
+                {baseRect && (
+                  <div
+                    className="absolute rounded-sm bg-slate-300"
+                    title="Baseline"
+                    style={{
+                      left: baseRect.left,
+                      width: baseRect.width,
+                      top: i * ROW_H + BAR_TOP_OFFSET + BAR_H + 1,
+                      height: 4,
+                    }}
+                  />
+                )}
                 <GanttBar
                   activity={a}
                   result={r}

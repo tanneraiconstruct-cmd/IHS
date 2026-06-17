@@ -7,6 +7,7 @@ import type { BootstrapData } from "@/lib/schedule/types";
 import { useProjectChannel } from "@/lib/realtime/use-project-channel";
 import { runRecalc } from "@/lib/state/recalc";
 import { useUiStore } from "@/lib/state/ui-store";
+import { useCanEdit } from "@/lib/state/use-can-edit";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { ActivityTable } from "./ActivityTable/ActivityTable";
 import { GanttChart } from "./Gantt/GanttChart";
@@ -14,6 +15,8 @@ import { CalendarView, monthStartIso } from "./Calendar/CalendarView";
 import { ListView } from "./List/ListView";
 import { LookaheadView } from "./Lookahead/LookaheadView";
 import { PresenceBar } from "./PresenceBar";
+import { BaselineControl } from "./BaselineControl";
+import { ImportControl } from "./ImportControl";
 import { SidePanel } from "./SidePanel/SidePanel";
 import { Toolbar } from "./Toolbar";
 import { Toasts } from "./Toasts";
@@ -24,18 +27,20 @@ interface Props {
   bootstrap: BootstrapData;
 }
 
-export function ScheduleApp({ projectId, bootstrap: initialBootstrap }: Props) {
+export function ScheduleApp({ projectId, bootstrap: bootstrapProp }: Props) {
   const qc = useQueryClient();
+  // Seed the cache once per projectId. After this, mutations are the source of truth.
   useEffect(() => {
-    qc.setQueryData(["schedule", projectId], initialBootstrap);
-  }, [qc, projectId, initialBootstrap]);
+    qc.setQueryData(["schedule", projectId], bootstrapProp);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qc, projectId]);
 
-  // Subscribe to the query cache so mutations and realtime updates trigger re-renders.
-  const { data: bootstrap = initialBootstrap } = useQuery<BootstrapData>({
+  // Subscribe to cache updates from mutations. queryFn is never invoked (cache is seeded by the effect above; staleTime: Infinity blocks refetch).
+  const { data: bootstrap = bootstrapProp } = useQuery<BootstrapData>({
     queryKey: ["schedule", projectId],
-    queryFn: () => qc.getQueryData<BootstrapData>(["schedule", projectId]) ?? initialBootstrap,
+    queryFn: () => bootstrapProp,
+    initialData: bootstrapProp,
     staleTime: Infinity,
-    initialData: initialBootstrap,
   });
 
   useProjectChannel(projectId);
@@ -50,6 +55,7 @@ export function ScheduleApp({ projectId, bootstrap: initialBootstrap }: Props) {
 
   const view = useUiStore((s) => s.view);
   const mode = useUiStore((s) => s.mode);
+  const canEdit = useCanEdit(projectId);
 
   const dateAnchor = useUiStore((s) => s.dateAnchor);
   const setDateAnchor = useUiStore((s) => s.setDateAnchor);
@@ -61,13 +67,27 @@ export function ScheduleApp({ projectId, bootstrap: initialBootstrap }: Props) {
   }, [dateAnchor, setDateAnchor, bootstrap.project.project_start]);
 
   const indexed = useMemo(() => runRecalc(bootstrap), [bootstrap]);
+  const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    const sb = createSupabaseBrowserClient();
+    sb.from("companies").select("id, name").then((res) => {
+      if (!res.error && res.data) setCompanies(res.data);
+    });
+  }, []);
 
   return (
     <div className={clsx("flex h-screen flex-col bg-white", mode === "edit" && "edit-mode")}>
       <Toolbar
         projectName={bootstrap.project.name}
         problems={indexed.problems}
-        right={<PresenceBar currentUserId={currentUserId} />}
+        canEdit={canEdit}
+        right={
+          <>
+            {canEdit && <ImportControl projectId={projectId} />}
+            <BaselineControl projectId={projectId} baselines={bootstrap.baselines} />
+            <PresenceBar currentUserId={currentUserId} />
+          </>
+        }
       />
       <EditModeBanner projectId={projectId} />
       <div className="flex flex-1 overflow-hidden">
@@ -78,7 +98,7 @@ export function ScheduleApp({ projectId, bootstrap: initialBootstrap }: Props) {
           {view === "gantt" && <GanttChart bootstrap={bootstrap} indexed={indexed} projectId={projectId} />}
           {view === "list" && <ListView bootstrap={bootstrap} indexed={indexed} />}
           {view === "calendar" && <CalendarView bootstrap={bootstrap} indexed={indexed} />}
-          {view === "lookahead" && <LookaheadView bootstrap={bootstrap} indexed={indexed} />}
+          {view === "lookahead" && <LookaheadView bootstrap={bootstrap} indexed={indexed} projectId={projectId} companies={companies} />}
         </main>
         <aside className="w-[340px] shrink-0 border-l border-slate-200 bg-slate-50">
           <SidePanel bootstrap={bootstrap} projectId={projectId} />
