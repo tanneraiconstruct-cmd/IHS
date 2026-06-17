@@ -27,9 +27,14 @@ export function AddJobDialog({ onAdd, onClose }: AddJobDialogProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
       <form
         onSubmit={handleSubmit}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-job-title"
         className="w-full max-w-sm space-y-4 rounded-lg border border-slate-200 bg-white p-6 shadow-xl"
       >
-        <h2 className="text-base font-semibold text-slate-900">Add Job</h2>
+        <h2 id="add-job-title" className="text-base font-semibold text-slate-900">
+          Add Job
+        </h2>
 
         <div className="space-y-1">
           <label htmlFor="job-name" className="block text-xs font-medium text-slate-600">
