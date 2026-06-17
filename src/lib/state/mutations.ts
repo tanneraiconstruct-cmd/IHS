@@ -12,6 +12,7 @@ import { buildNewActivity } from "./create-activity";
 import { applyOptimisticConstraint } from "./constraint-helpers";
 import { useUiStore } from "./ui-store";
 import { toast } from "./toasts";
+import { isDevMock } from "@/lib/dev/mock-bootstrap";
 
 const CONSTRAINT_SELECT = "id, project_id, activity_id, type, constraint_date";
 
@@ -502,11 +503,8 @@ export function useCreateActivity(projectId: string) {
   return useMutation({
     mutationKey: ["createActivity", projectId],
     mutationFn: async (vars: { wbsNodeId: string; name: string; duration: number }) => {
-      const sb = createSupabaseBrowserClient();
       const data = qc.getQueryData<BootstrapData>(["schedule", projectId]);
       if (!data) throw new Error("No schedule cache");
-      const { data: { user } } = await sb.auth.getUser();
-      if (!user) throw new Error("No user");
 
       const id = crypto.randomUUID();
       const newRow = buildNewActivity(data, {
@@ -515,6 +513,22 @@ export function useCreateActivity(projectId: string) {
         name: vars.name,
         duration: vars.duration,
       });
+
+      // Dev-mock preview has no auth session or backend; write the new row
+      // straight into the local schedule cache so the task populates. The
+      // history/RLS round-trip below only matters with a real backend, and
+      // `isDevMock()` is false in production, so this branch is a no-op there.
+      if (isDevMock()) {
+        qc.setQueryData(["schedule", projectId], (prev: BootstrapData | undefined) =>
+          prev ? { ...prev, activities: [...prev.activities, newRow] } : prev,
+        );
+        markInflight(newRow.id);
+        return;
+      }
+
+      const sb = createSupabaseBrowserClient();
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) throw new Error("No user");
 
       const { data: inserted, error } = await sb
         .from("activities")
