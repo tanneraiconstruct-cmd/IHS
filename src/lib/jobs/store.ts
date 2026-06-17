@@ -73,5 +73,33 @@ export function addJob(input: NewJobInput): Job {
     status: "planning",
   };
   write([...listJobs(), job]);
+  emit();
   return job;
+}
+
+// --- React external-store binding (hydration-safe reads via useSyncExternalStore) ---
+
+const EMPTY: Job[] = [];
+let snapshot: Job[] | null = null;
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  snapshot = null; // invalidate; re-read on next getSnapshot
+  for (const listener of listeners) listener();
+}
+
+export function subscribeJobs(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Cached so React sees a stable reference between renders until `emit()` fires. */
+export function getJobsSnapshot(): Job[] {
+  if (snapshot === null) snapshot = listJobs();
+  return snapshot;
+}
+
+/** Server render has no localStorage; matches the client's first render. */
+export function getJobsServerSnapshot(): Job[] {
+  return EMPTY;
 }
